@@ -1,0 +1,222 @@
+from unittest.mock import patch
+
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+
+from .models import Role, User
+
+PASSWORD = "Str0ng!pass99"
+
+
+def make_user(email="teacher@school.test", role=Role.TEACHER, **extra):
+    return User.objects.create_user(
+        email=email,
+        password=PASSWORD,
+        full_name="Test User",
+        role=Role.objects.get(role_name=role),
+        **extra,
+    )
+
+
+class RegistrationTests(TestCase):
+    def data(self, **overrides):
+        data = {
+            "full_name": "Ana Reyes",
+            "email": "ana@school.test",
+            "contact_number": "09171234567",
+            "role": Role.objects.get(role_name=Role.TEACHER).pk,
+            "password1": PASSWORD,
+            "password2": PASSWORD,
+        }
+        data.update(overrides)
+        return data
+
+    def test_register_creates_user_with_hashed_password(self):
+        response = self.client.post(reverse("register"), self.data())
+        self.assertRedirects(response, reverse("login"))
+        user = User.objects.get(email="ana@school.test")
+        self.assertNotEqual(user.password, PASSWORD)
+        self.assertTrue(user.check_password(PASSWORD))
+
+    def test_duplicate_email_is_rejected(self):
+        make_user(email="ana@school.test")
+        response = self.client.post(reverse("register"), self.data())
+        self.assertContains(response, "already exists")
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_mismatched_passwords_are_rejected(self):
+        response = self.client.post(reverse("register"), self.data(password2="Different!pass99"))
+        self.assertContains(response, "don&#x27;t match")
+        self.assertFalse(User.objects.filter(email="ana@school.test").exists())
+
+    def test_invalid_email_is_rejected(self):
+        response = self.client.post(reverse("register"), self.data(email="not-an-email"))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.exists())
+
+    def test_student_can_register(self):
+        student_role = Role.objects.get(role_name=Role.STUDENT)
+        response = self.client.post(reverse("register"), self.data(role=student_role.pk))
+        self.assertRedirects(response, reverse("login"))
+        student = User.objects.get(email="ana@school.test")
+        self.assertEqual(student.role.role_name, Role.STUDENT)
+        self.assertTrue(student.check_password(PASSWORD))
+
+    def test_cannot_self_register_as_administrator(self):
+        admin_role = Role.objects.get(role_name=Role.ADMIN)
+        response = self.client.post(reverse("register"), self.data(role=admin_role.pk))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.exists())
+
+
+class LoginLogoutTests(TestCase):
+    def test_valid_login_goes_to_role_dashboard(self):
+        make_user()
+        response = self.client.post(reverse("login"), {"username": "teacher@school.test", "password": PASSWORD})
+        self.assertRedirects(response, reverse("dashboard"), fetch_redirect_response=False)
+
+    def test_invalid_login_shows_error(self):
+        make_user()
+        response = self.client.post(reverse("login"), {"username": "teacher@school.test", "password": "wrong"})
+        self.assertContains(response, "Incorrect email or password")
+
+    def test_logout_ends_session(self):
+        self.client.force_login(make_user())
+        self.client.post(reverse("logout"))
+        self.assertRedirects(self.client.get(reverse("dashboard")), f"{reverse('login')}?next={reverse('dashboard')}")
+
+    def test_authenticated_login_ignores_redirect_back_to_login(self):
+        self.client.force_login(make_user())
+        self.assertRedirects(
+            self.client.get(reverse("login"), {"next": reverse("login")}),
+            reverse("dashboard"),
+            fetch_redirect_response=False,
+        )
+
+
+class DashboardAccessTests(TestCase):
+    def test_logged_out_user_is_sent_to_login(self):
+        for name in ["dashboard", "admin_dashboard", "teacher_dashboard", "profile", "profile_edit"]:
+            url = reverse(name)
+            self.assertRedirects(self.client.get(url), f"{reverse('login')}?next={url}")
+
+    def test_each_role_lands_on_its_own_dashboard(self):
+        expected = {
+            Role.ADMIN: "admin_dashboard",
+            Role.STUDENT: "student_dashboard",
+            Role.TEACHER: "teacher_dashboard",
+            Role.NURSE: "nurse_dashboard",
+            Role.SECURITY: "security_dashboard",
+            Role.PARENT: "parent_dashboard",
+        }
+        for role, url_name in expected.items():
+            self.client.force_login(make_user(email=f"{url_name}@school.test", role=role))
+            response = self.client.get(reverse("dashboard"))
+            self.assertRedirects(response, reverse(url_name))
+
+    def test_student_cannot_open_teacher_dashboard(self):
+        self.client.force_login(make_user(email="student@school.test", role=Role.STUDENT))
+        response = self.client.get(reverse("teacher_dashboard"))
+        self.assertRedirects(response, reverse("dashboard"), fetch_redirect_response=False)
+
+    def test_student_dashboard_links_to_available_account_pages(self):
+        self.client.force_login(make_user(role=Role.STUDENT))
+        response = self.client.get(reverse("student_dashboard"))
+        self.assertContains(response, f'href="{reverse("dashboard")}" aria-current="page">Dashboard')
+        self.assertContains(response, f'href="{reverse("profile")}">View my profile')
+        self.assertNotContains(response, "Coming in later phases")
+
+        response = self.client.get(reverse("profile_edit"))
+        self.assertContains(response, f'href="{reverse("profile")}" aria-current="page">My profile')
+
+    def test_user_cannot_open_another_roles_dashboard(self):
+        self.client.force_login(make_user(role=Role.TEACHER))
+        response = self.client.get(reverse("admin_dashboard"))
+        self.assertRedirects(response, reverse("dashboard"), fetch_redirect_response=False)
+        self.assertEqual(self.client.get(reverse("nurse_dashboard")).status_code, 302)
+
+
+class ProfileTests(TestCase):
+    def test_profile_shows_own_details_only(self):
+        make_user(email="other@school.test")
+        self.client.force_login(make_user())
+        response = self.client.get(reverse("profile"))
+        self.assertContains(response, "teacher@school.test")
+        self.assertNotContains(response, "other@school.test")
+
+    def test_update_profile(self):
+        user = make_user()
+        self.client.force_login(user)
+        response = self.client.post(
+            reverse("profile_edit"),
+            {"full_name": "New Name", "email": "new@school.test", "contact_number": "09981234567"},
+        )
+        self.assertRedirects(response, reverse("profile"))
+        user.refresh_from_db()
+        self.assertEqual((user.full_name, user.email), ("New Name", "new@school.test"))
+
+    def test_cannot_take_another_users_email(self):
+        make_user(email="other@school.test")
+        user = make_user()
+        self.client.force_login(user)
+        response = self.client.post(
+            reverse("profile_edit"),
+            {"full_name": "Test User", "email": "other@school.test", "contact_number": ""},
+        )
+        self.assertContains(response, "already exists")
+        user.refresh_from_db()
+        self.assertEqual(user.email, "teacher@school.test")
+
+    def test_profile_update_ignores_another_accounts_id_in_payload(self):
+        user = make_user()
+        other = make_user(email="other@school.test")
+        self.client.force_login(user)
+        response = self.client.post(reverse("profile_edit"), {
+            "user_id": other.pk, "full_name": "Updated Name", "email": user.email,
+        })
+        self.assertRedirects(response, reverse("profile"))
+        user.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual(user.full_name, "Updated Name")
+        self.assertEqual(other.full_name, "Test User")
+
+    def test_another_accounts_id_in_profile_url_returns_404(self):
+        user = make_user()
+        other = make_user(email="other@school.test")
+        self.client.force_login(user)
+        response = self.client.get(f"{reverse('profile')}{other.pk}/")
+        self.assertContains(response, "Page not found", status_code=404)
+
+    def test_get_does_not_update_profile(self):
+        user = make_user()
+        self.client.force_login(user)
+        self.client.get(reverse("profile_edit"), {"full_name": "Changed"})
+        user.refresh_from_db()
+        self.assertEqual(user.full_name, "Test User")
+
+    def test_empty_profile_post_shows_validation_errors(self):
+        self.client.force_login(make_user())
+        response = self.client.post(reverse("profile_edit"), {})
+        self.assertContains(response, "This field is required.")
+
+    def test_profile_edit_requires_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(make_user())
+        self.assertEqual(client.post(reverse("profile_edit")).status_code, 403)
+
+    def test_profile_photo_requires_login(self):
+        url = reverse("profile_photo")
+        self.assertRedirects(self.client.get(url), f"{reverse('login')}?next={url}")
+
+    def test_missing_profile_photo_returns_404(self):
+        self.client.force_login(make_user())
+        self.assertContains(self.client.get(reverse("profile_photo")), "Page not found", status_code=404)
+
+    @override_settings(DEBUG=False)
+    def test_server_error_uses_custom_page(self):
+        client = Client(raise_request_exception=False)
+        client.force_login(make_user())
+        with patch("accounts.views.render", side_effect=RuntimeError("internal detail")):
+            response = client.get(reverse("profile"))
+        self.assertContains(response, "Something went wrong", status_code=500)
+        self.assertNotContains(response, "internal detail", status_code=500)

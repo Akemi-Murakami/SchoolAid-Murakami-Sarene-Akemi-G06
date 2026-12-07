@@ -1,0 +1,23 @@
+{% extends "app_base.html" %}
+{% block title %}Emergency report{% endblock %}
+{% block app_content %}
+<h1>{{ report.get_emergency_type_display }}</h1>
+<section class="block">
+  <p><span class="safety-status" data-status="{{ report.status }}">{{ report.get_status_display }}</span></p>
+  {% if form %}<p>Reported by {{ report.reporter.full_name }}</p>{% endif %}
+  <p>{{ report.building.name }} · Floor {{ report.floor }} · Room {{ report.room }}</p>
+  <p>Submitted {{ report.created_at|date:"M j, Y, g:i a" }}</p>
+  <h2>Description</h2>
+  {{ report.description|linebreaks }}
+</section>
+{% if form %}
+  <form class="block form-narrow" method="post">
+    {% csrf_token %}
+    {% include "partials/_field.html" with field=form.status %}
+    <button class="btn btn-primary" type="submit">Update status</button>
+    <a class="btn btn-quiet" href="{% url 'responder_queue' %}">Back to responder queue</a>
+  </form>
+{% else %}
+  <a class="btn btn-quiet" href="{% url 'my_reports' %}">Back to my reports</a>
+{% endif %}
+{% endblock %}

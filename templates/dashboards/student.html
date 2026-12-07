@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% block title %}Student dashboard{% endblock %}
+{% block app_content %}
+<h1>Student dashboard</h1>
+<section class="block">
+  <h2>Emergency reports</h2>
+  <a class="btn btn-primary" href="{% url 'report_create' %}">Report an emergency</a>
+  <a class="btn btn-quiet" href="{% url 'my_reports' %}">My reports</a>
+</section>
+<section class="block">
+  <h2>My profile</h2>
+  <p>Review your account details and update your contact information.</p>
+  <a class="btn btn-primary" href="{% url 'profile' %}">View my profile</a>
+</section>
+{% endblock %}
