@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Something went wrong{% endblock %}
+{% block body %}
+<main>
+  <h1>Something went wrong</h1>
+  <p>Try again in a moment.</p>
+  <a href="{% url 'home' %}">SchoolAid home</a>
+</main>
+{% endblock %}

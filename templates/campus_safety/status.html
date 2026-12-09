@@ -1,0 +1,46 @@
+{% extends "app_base.html" %}
+{% block title %}Campus Safety Status{% endblock %}
+{% block app_content %}
+<h1>Campus Safety Status</h1>
+<p class="lead">View the current safety status of campus buildings.</p>
+
+<div class="safety-grid">
+  {% for card in cards %}
+    <article class="block safety-card">
+      <div class="safety-card-heading">
+        <span class="building-icon" aria-hidden="true"></span>
+        <div>
+          <h2>{{ card.building.name }}</h2>
+          <p class="safety-updated">Last updated
+            {% if card.building.updated_at %}
+              <time datetime="{{ card.building.updated_at|date:'c' }}">{{ card.building.updated_at|date:"M j, Y, g:i a T" }}</time>
+            {% else %}
+              Never
+            {% endif %}
+          </p>
+        </div>
+        <span class="safety-status" data-status="{{ card.building.status }}">{{ card.building.get_status_display }}</span>
+      </div>
+      {% if card.form %}
+        <form class="safety-update" method="post" action="{% url 'safety_information' %}">
+          {% csrf_token %}
+          <input type="hidden" name="building" value="{{ card.building.pk }}">
+          {% include "partials/_field.html" with field=card.form.status %}
+          <button class="btn btn-primary" type="submit">Update status</button>
+        </form>
+      {% endif %}
+    </article>
+  {% empty %}
+    <p class="empty">Campus building statuses are unavailable.</p>
+  {% endfor %}
+</div>
+
+<section class="block">
+  <h2>Status legend</h2>
+  <ul class="safety-legend">
+    {% for value, label in statuses %}
+      <li class="safety-status" data-status="{{ value }}">{{ label }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

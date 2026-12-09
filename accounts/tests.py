@@ -1,4 +1,6 @@
-from django.test import TestCase
+from unittest.mock import patch
+
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from .models import Role, User
@@ -83,6 +85,14 @@ class LoginLogoutTests(TestCase):
         self.client.post(reverse("logout"))
         self.assertRedirects(self.client.get(reverse("dashboard")), f"{reverse('login')}?next={reverse('dashboard')}")
 
+    def test_authenticated_login_ignores_redirect_back_to_login(self):
+        self.client.force_login(make_user())
+        self.assertRedirects(
+            self.client.get(reverse("login"), {"next": reverse("login")}),
+            reverse("dashboard"),
+            fetch_redirect_response=False,
+        )
+
 
 class DashboardAccessTests(TestCase):
     def test_logged_out_user_is_sent_to_login(self):
@@ -108,6 +118,16 @@ class DashboardAccessTests(TestCase):
         self.client.force_login(make_user(email="student@school.test", role=Role.STUDENT))
         response = self.client.get(reverse("teacher_dashboard"))
         self.assertRedirects(response, reverse("dashboard"), fetch_redirect_response=False)
+
+    def test_student_dashboard_links_to_available_account_pages(self):
+        self.client.force_login(make_user(role=Role.STUDENT))
+        response = self.client.get(reverse("student_dashboard"))
+        self.assertContains(response, f'href="{reverse("dashboard")}" aria-current="page">Dashboard')
+        self.assertContains(response, f'href="{reverse("profile")}">View my profile')
+        self.assertNotContains(response, "Coming in later phases")
+
+        response = self.client.get(reverse("profile_edit"))
+        self.assertContains(response, f'href="{reverse("profile")}" aria-current="page">My profile')
 
     def test_user_cannot_open_another_roles_dashboard(self):
         self.client.force_login(make_user(role=Role.TEACHER))
@@ -146,3 +166,57 @@ class ProfileTests(TestCase):
         self.assertContains(response, "already exists")
         user.refresh_from_db()
         self.assertEqual(user.email, "teacher@school.test")
+
+    def test_profile_update_ignores_another_accounts_id_in_payload(self):
+        user = make_user()
+        other = make_user(email="other@school.test")
+        self.client.force_login(user)
+        response = self.client.post(reverse("profile_edit"), {
+            "user_id": other.pk, "full_name": "Updated Name", "email": user.email,
+        })
+        self.assertRedirects(response, reverse("profile"))
+        user.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual(user.full_name, "Updated Name")
+        self.assertEqual(other.full_name, "Test User")
+
+    def test_another_accounts_id_in_profile_url_returns_404(self):
+        user = make_user()
+        other = make_user(email="other@school.test")
+        self.client.force_login(user)
+        response = self.client.get(f"{reverse('profile')}{other.pk}/")
+        self.assertContains(response, "Page not found", status_code=404)
+
+    def test_get_does_not_update_profile(self):
+        user = make_user()
+        self.client.force_login(user)
+        self.client.get(reverse("profile_edit"), {"full_name": "Changed"})
+        user.refresh_from_db()
+        self.assertEqual(user.full_name, "Test User")
+
+    def test_empty_profile_post_shows_validation_errors(self):
+        self.client.force_login(make_user())
+        response = self.client.post(reverse("profile_edit"), {})
+        self.assertContains(response, "This field is required.")
+
+    def test_profile_edit_requires_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(make_user())
+        self.assertEqual(client.post(reverse("profile_edit")).status_code, 403)
+
+    def test_profile_photo_requires_login(self):
+        url = reverse("profile_photo")
+        self.assertRedirects(self.client.get(url), f"{reverse('login')}?next={url}")
+
+    def test_missing_profile_photo_returns_404(self):
+        self.client.force_login(make_user())
+        self.assertContains(self.client.get(reverse("profile_photo")), "Page not found", status_code=404)
+
+    @override_settings(DEBUG=False)
+    def test_server_error_uses_custom_page(self):
+        client = Client(raise_request_exception=False)
+        client.force_login(make_user())
+        with patch("accounts.views.render", side_effect=RuntimeError("internal detail")):
+            response = client.get(reverse("profile"))
+        self.assertContains(response, "Something went wrong", status_code=500)
+        self.assertNotContains(response, "internal detail", status_code=500)

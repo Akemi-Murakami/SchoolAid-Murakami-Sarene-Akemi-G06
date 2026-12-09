@@ -16,7 +16,7 @@ class Role(models.Model):
     ALL = [ADMIN, STUDENT, TEACHER, NURSE, SECURITY, PARENT]
 
     role_id = models.AutoField(primary_key=True)
-    role_name = models.CharField(max_length=50, unique=True)
+    role_name = models.CharField(max_length=50, unique=True, choices=[(name, name) for name in ALL])
 
     def __str__(self):
         return self.role_name
@@ -102,4 +102,4 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     @property
     def dashboard_url_name(self):
-        return ROLE_DASHBOARDS[self.role.role_name]
+        return ROLE_DASHBOARDS.get(self.role.role_name, "profile")

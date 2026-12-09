@@ -1,25 +1,45 @@
+from mimetypes import guess_type
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
 from django.contrib.messages.views import SuccessMessageMixin
+from django.db import IntegrityError, transaction
 from django.db.models import Count
-from django.shortcuts import redirect, render
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods
 
 from .decorators import role_required
 from .forms import LoginForm, ProfileForm, RegistrationForm
 from .models import Role, User
 
 
+def _save_account_form(form, save):
+    email = form.cleaned_data["email"]
+    try:
+        with transaction.atomic():
+            save()
+    except IntegrityError:
+        if not User.objects.exclude(pk=form.instance.pk).filter(email=email).exists():
+            raise
+        form.add_error("email", "An account with this email already exists.")
+        return False
+    return True
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
 def register(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
-    form = RegistrationForm(request.POST or None)
+    form = RegistrationForm(request.POST if request.method == "POST" else None)
     if request.method == "POST":
         if form.is_valid():
-            form.save()
-            messages.success(request, "Account created. Log in to continue.")
-            return redirect("login")
+            if _save_account_form(form, form.save):
+                messages.success(request, "Account created. Log in to continue.")
+                return redirect("login")
         messages.error(request, "We couldn't create your account. Fix the highlighted fields and try again.")
     return render(request, "accounts/register.html", {"form": form})
 
@@ -28,6 +48,10 @@ class SchoolAidLoginView(LoginView):
     authentication_form = LoginForm
     template_name = "accounts/login.html"
     redirect_authenticated_user = True
+
+    def get_redirect_url(self):
+        url = super().get_redirect_url()
+        return "" if url == self.request.path else url
 
     def form_valid(self, form):
         messages.success(self.request, f"Welcome back, {form.get_user().get_short_name()}.")
@@ -63,12 +87,7 @@ def _role_home(request, title, intro, upcoming):
 
 @role_required(Role.STUDENT)
 def student_dashboard(request):
-    return _role_home(
-        request,
-        "Student dashboard",
-        "Report an emergency and follow updates on the emergencies you reported.",
-        ["Send a one-tap emergency alert", "Choose the emergency type and school location", "Track the status of your reports", "View school safety information"],
-    )
+    return render(request, "dashboards/student.html")
 
 
 @role_required(Role.TEACHER)
@@ -118,15 +137,32 @@ def profile(request):
 
 
 @login_required
-def profile_edit(request):
+@require_http_methods(["GET", "HEAD"])
+@never_cache
+def profile_photo(request):
+    photo = request.user.profile_photo
+    if not photo:
+        raise Http404
+    content_type, _ = guess_type(photo.name)
+    if not content_type or not content_type.startswith("image/") or content_type == "image/svg+xml":
+        raise Http404
+    try:
+        return FileResponse(photo.open("rb"), content_type=content_type)
+    except FileNotFoundError as error:
+        raise Http404 from error
 
-    account = User.objects.get(pk=request.user.pk)
-    form = ProfileForm(request.POST or None, request.FILES or None, instance=account)
+
+@login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+def profile_edit(request):
+    account = get_object_or_404(User, pk=request.user.pk)
+    form = ProfileForm(request.POST if request.method == "POST" else None, request.FILES, instance=account)
     if request.method == "POST":
         if form.is_valid():
-            form.save()
-            messages.success(request, "Profile updated.")
-            return redirect("profile")
+            updated_account = form.save(commit=False)
+            if _save_account_form(form, lambda: updated_account.save(update_fields=form.changed_data)):
+                messages.success(request, "Profile updated.")
+                return redirect("profile")
         messages.error(request, "Your changes weren't saved. Fix the highlighted fields and try again.")
     return render(request, "accounts/profile_edit.html", {"form": form})
 

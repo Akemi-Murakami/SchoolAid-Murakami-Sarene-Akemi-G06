@@ -8,6 +8,10 @@ from .models import Role, User
 MAX_PHOTO_BYTES = 2 * 1024 * 1024
 
 
+def normalize_email(email):
+    return email.strip().lower()
+
+
 class LoginForm(AuthenticationForm):
     username = forms.EmailField(
         label="Email",
@@ -24,7 +28,7 @@ class LoginForm(AuthenticationForm):
     }
 
     def clean_username(self):
-        return self.cleaned_data["username"].strip().lower()
+        return normalize_email(self.cleaned_data["username"])
 
 
 class RegistrationForm(forms.ModelForm):
@@ -58,7 +62,7 @@ class RegistrationForm(forms.ModelForm):
         self.fields["role"].help_text = "Administrator accounts are created by the school."
 
     def clean_email(self):
-        return self.cleaned_data["email"].strip().lower()
+        return normalize_email(self.cleaned_data["email"])
 
     def clean_password2(self):
         p1 = self.cleaned_data.get("password1")
@@ -96,7 +100,7 @@ class ProfileForm(forms.ModelForm):
         }
 
     def clean_email(self):
-        return self.cleaned_data["email"].strip().lower()
+        return normalize_email(self.cleaned_data["email"])
 
     def clean_profile_photo(self):
         photo = self.cleaned_data.get("profile_photo")

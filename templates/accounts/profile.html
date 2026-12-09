@@ -3,7 +3,7 @@
 {% block app_content %}
 <h1>My profile</h1>
 <section class="block profile">
-  {% if user.profile_photo %}<img class="profile-photo" src="{{ user.profile_photo.url }}" alt="Your profile photo">{% else %}<span class="profile-photo placeholder">{{ user.full_name|slice:":1"|upper }}</span>{% endif %}
+  {% if user.profile_photo %}<img class="profile-photo" src="{% url 'profile_photo' %}" alt="Your profile photo">{% else %}<span class="profile-photo placeholder">{{ user.full_name|slice:":1"|upper }}</span>{% endif %}
   <dl class="details">
     <dt>Full name</dt><dd>{{ user.full_name }}</dd>
     <dt>Email</dt><dd>{{ user.email }}</dd>

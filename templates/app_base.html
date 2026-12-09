@@ -7,8 +7,8 @@
       <ul>
         {% for item in nav_items %}
         <li>
-          {% if item.url %}
-          <a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>
+          {% if item.url_name %}
+          <a href="{% url item.url_name %}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>
           {% else %}
           <span class="nav-soon">{{ item.label }}<small>Coming soon</small></span>
           {% endif %}
@@ -21,7 +21,7 @@
   <div class="main">
     <header class="topbar">
       <a class="me" href="{% url 'profile' %}">
-        {% if user.profile_photo %}<img class="avatar" src="{{ user.profile_photo.url }}" alt="">{% else %}<span class="avatar">{{ user.full_name|slice:":1"|upper }}</span>{% endif %}
+        {% if user.profile_photo %}<img class="avatar" src="{% url 'profile_photo' %}" alt="">{% else %}<span class="avatar">{{ user.full_name|slice:":1"|upper }}</span>{% endif %}
         <span>{{ user.full_name }}<small>{{ user.role.role_name }}</small></span>
       </a>
       <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-quiet" type="submit">Log out</button></form>

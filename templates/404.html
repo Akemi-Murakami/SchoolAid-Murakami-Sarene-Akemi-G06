@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Page not found{% endblock %}
+{% block body %}
+<main class="content">
+  <section class="block">
+    <h1>404 · Page not found</h1>
+    <p>Check the address or return to SchoolAid.</p>
+    <a class="btn btn-primary" href="{% url 'home' %}">SchoolAid home</a>
+  </section>
+</main>
+{% endblock %}

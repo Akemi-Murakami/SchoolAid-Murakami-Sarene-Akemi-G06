@@ -1,0 +1,16 @@
+{% extends "app_base.html" %}
+{% block title %}Report an emergency{% endblock %}
+{% block app_content %}
+<h1>Report an emergency</h1>
+<p class="lead">This form sends a report to SchoolAid responders. If you are in immediate danger, contact local emergency services when it is safe to do so.</p>
+<form class="block form-narrow" method="post">
+  {% csrf_token %}
+  {{ form.submission_token }}
+  {% if form.submission_token.errors %}<p role="alert">This form could not be submitted. Reload the page and try again.</p>{% endif %}
+  {{ form.non_field_errors }}
+  {% for field in form.visible_fields %}
+    {% include "partials/_field.html" with field=field %}
+  {% endfor %}
+  <button class="btn btn-primary" type="submit">Submit report</button>
+</form>
+{% endblock %}

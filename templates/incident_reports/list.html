@@ -1,0 +1,28 @@
+{% extends "app_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block app_content %}
+<h1>{{ title }}</h1>
+{% if can_submit %}
+  <p><a class="btn btn-primary" href="{% url 'report_create' %}">Report an emergency</a></p>
+{% endif %}
+<div class="block table-wrap">
+  {% if reports %}
+    <table class="table">
+      <thead><tr><th>Emergency type</th><th>Building</th><th>Description</th><th>Date</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for report in reports %}
+          <tr>
+            <td><a href="{% if responder %}{% url 'responder_detail' report.pk %}{% else %}{% url 'report_detail' report.pk %}{% endif %}">{{ report.get_emergency_type_display }}</a></td>
+            <td>{{ report.building.name }}</td>
+            <td>{{ report.description|truncatechars:100 }}</td>
+            <td>{{ report.created_at|date:"M j, Y, g:i a" }}</td>
+            <td><span class="safety-status" data-status="{{ report.status }}">{{ report.get_status_display }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty">No emergency reports to display.</p>
+  {% endif %}
+</div>
+{% endblock %}

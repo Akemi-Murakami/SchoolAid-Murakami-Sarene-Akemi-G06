@@ -2,16 +2,23 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.forms import BaseUserCreationForm, UserChangeForm
 
+from .forms import normalize_email
 from .models import Role, User
 
 
 class AdminUserCreationForm(BaseUserCreationForm):
+    def clean_email(self):
+        return normalize_email(self.cleaned_data["email"])
+
     class Meta:
         model = User
         fields = ("email", "full_name", "role")
 
 
 class AdminUserChangeForm(UserChangeForm):
+    def clean_email(self):
+        return normalize_email(self.cleaned_data["email"])
+
     class Meta:
         model = User
         fields = "__all__"
@@ -23,6 +30,7 @@ class UserAdmin(DjangoUserAdmin):
     add_form = AdminUserCreationForm
     ordering = ("email",)
     list_display = ("email", "full_name", "role", "is_active", "created_at")
+    list_select_related = ("role",)
     list_filter = ("role", "is_active")
     search_fields = ("email", "full_name")
     readonly_fields = ("created_at", "last_login")
