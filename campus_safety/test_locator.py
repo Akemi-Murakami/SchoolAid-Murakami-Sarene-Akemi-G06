@@ -14,7 +14,7 @@ from .models import Building
 class LocatorTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.student = make_user("reporter@school.test", Role.STUDENT)
+        cls.student = make_user("reporter@school.test", Role.STUDENT, student_id="S-017")
         cls.teacher = make_user("assigned@school.test", Role.TEACHER)
         cls.parent = make_user("linked@school.test", Role.PARENT)
         cls.unrelated = make_user("unrelated@school.test", Role.PARENT)
@@ -128,7 +128,7 @@ class LocatorTests(TestCase):
             for user in (self.teacher, self.parent):
                 self.assertTrue(user.notifications.filter(kind="status", report=report, status=status).exists())
         self.client.force_login(self.parent)
-        self.assertContains(self.client.get(reverse("parent_dashboard")), f"Student #{self.student.pk}")
+        self.assertContains(self.client.get(reverse("parent_dashboard")), f"Student ID {self.student.student_id}")
         self.parent_link.status = "revoked"
         self.parent_link.save(update_fields=["status"])
         self.assertEqual(self.client.get(detail).status_code, 404)

@@ -24,13 +24,48 @@ def verified_guardian_link(guardian, student, verified_by=None):
     return GuardianLinkRequest.objects.create(
         guardian=guardian,
         student=student,
-        student_number=student.pk,
+        student_number=student.student_id or f"account:{student.pk}",
         student_name=student.full_name,
         relationship_type=GuardianLinkRequest.Relationship.GUARDIAN,
         status=GuardianLinkRequest.Status.VERIFIED,
         verified_at=timezone.now(),
         verified_by=verified_by,
     )
+
+
+class StudentIDAdminTests(TestCase):
+    def test_admin_assign_edit_search_and_link(self):
+        admin = User.objects.create_superuser("admin@school.test", PASSWORD, full_name="Admin")
+        student = make_user("student@school.test", Role.STUDENT)
+        guardian = make_user("parent@school.test", Role.PARENT)
+        make_user("other@school.test", Role.STUDENT, student_id="S-003")
+        self.client.force_login(admin)
+        url = reverse("admin:accounts_user_change", args=[student.pk])
+        self.assertContains(self.client.get(url), 'name="student_id"')
+        data = {
+            "full_name": student.full_name, "email": student.email,
+            "role": student.role_id, "is_active": "on", "_save": "Save",
+        }
+        for value in ("s-001", "s-002"):
+            response = self.client.post(url, {**data, "student_id": value})
+            self.assertEqual(response.status_code, 302)
+            student.refresh_from_db()
+            self.assertEqual(student.student_id, value.upper())
+        duplicate = self.client.post(url, {**data, "student_id": "s-003"})
+        self.assertContains(duplicate, "Student ID is unavailable")
+        results = self.client.get(reverse("admin:accounts_user_changelist"), {"q": "s-002"})
+        self.assertContains(results, student.email)
+        self.assertContains(results, "S-002")
+        self.client.force_login(student)
+        self.assertContains(self.client.get(reverse("profile")), "S-002")
+        self.client.force_login(guardian)
+        self.client.post(reverse("link_student"), {
+            "student_number": "s-002", "student_name": student.full_name,
+            "relationship_type": "mother",
+        })
+        link = GuardianLinkRequest.objects.get(guardian=guardian)
+        self.assertEqual(link.student, student)
+        self.assertEqual(link.status, GuardianLinkRequest.Status.PENDING)
 
 
 class RegistrationTests(TestCase):
