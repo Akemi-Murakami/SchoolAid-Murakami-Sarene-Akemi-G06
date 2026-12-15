@@ -1,37 +1,66 @@
 {% extends "app_base.html" %}
 {% block title %}Administrator dashboard{% endblock %}
 {% block app_content %}
-<h1>Administrator dashboard</h1>
-<p class="lead">See who has joined SchoolAid. Report review and announcements arrive in the next phase.</p>
-
-<section class="block">
-  <h2>Active emergencies</h2>
-  <a class="btn btn-primary" href="{% url 'responder_queue' %}">Open responder queue</a>
-</section>
-
-<section class="block">
-  <h2>Accounts by role</h2>
-  <table class="table">
-    <thead><tr><th scope="col">Role</th><th scope="col" class="num">Accounts</th></tr></thead>
-    <tbody>
-      {% for role in roles %}<tr><td>{{ role.role_name }}</td><td class="num">{{ role.account_count }}</td></tr>{% endfor %}
-    </tbody>
-  </table>
-</section>
-
-<section class="block">
-  <h2>Newest accounts</h2>
-  <div class="table-wrap">
-    <table class="table">
-      <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Joined</th></tr></thead>
-      <tbody>
-        {% for account in recent_users %}
-        <tr><td>{{ account.full_name }}</td><td>{{ account.email }}</td><td>{{ account.role.role_name }}</td><td>{{ account.created_at|date:"M j, Y" }}</td></tr>
-        {% empty %}
-        <tr><td colspan="4">No accounts yet.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+<header class="dashboard-welcome">
+  <div>
+    <h1>Administrator dashboard</h1>
+    {% include "partials/_today.html" %}
   </div>
-</section>
+</header>
+<div class="admin-dashboard" data-live="dashboard">
+  <section class="metrics admin-dashboard-metrics" aria-label="System statistics">
+    <div class="metric"><span class="tile">{% include "partials/_icon.html" with icon="people" %}</span><div>Accounts<strong>{{ user_count }}</strong></div></div>
+    <div class="metric"><span class="tile">{% include "partials/_icon.html" with icon="my_reports" %}</span><div>Total reports<strong>{{ counts.total }}</strong></div></div>
+    <div class="metric" data-status="pending"><span class="tile">{% include "partials/_icon.html" with icon="pending" %}</span><div>Pending<strong>{{ counts.pending }}</strong></div></div>
+    <div class="metric" data-status="responding"><span class="tile">{% include "partials/_icon.html" with icon="responding" %}</span><div>Responding<strong>{{ counts.responding }}</strong></div></div>
+  </section>
+  <div class="admin-dashboard-grid">
+    <div>
+      {% include "partials/_active_reports.html" with active_reports=active_reports active_count=active_count received=True can_update=True %}
+      <section class="block admin-activity">
+        <div class="row"><h2>Recent activity</h2><a href="{% url 'history' %}">Incident history</a></div>
+        {% for activity in recent_activity %}
+          <a class="record activity-row" href="{% url 'responder_detail' activity.report_id %}">
+            <span>
+              <strong>#{{ activity.report_id }} &middot;
+                {% if activity.report.priority == "sos" and activity.report.emergency_type == "other" %}
+                  SOS Emergency
+                {% else %}
+                  {{ activity.report.get_emergency_type_display }}
+                {% endif %}
+              </strong>
+              <small>{{ activity.get_new_status_display }} by {{ activity.updated_by.full_name }}</small>
+            </span>
+            <small>{% include "partials/_timestamp.html" with value=activity.updated_at only %}</small>
+          </a>
+        {% empty %}
+          <p class="empty">No recent status updates yet.</p>
+        {% endfor %}
+      </section>
+    </div>
+    <div>
+      <section class="block admin-reviews">
+        <h2>Requests to review</h2>
+        <a class="review-shortcut" href="{% url 'access' %}">
+          <span>Account verification</span><strong>{{ pending_account_reviews }}</strong>
+        </a>
+        <a class="review-shortcut" href="{% url 'relationship_management' %}">
+          <span>Student–guardian relationships</span><strong>{{ pending_guardian_links }}</strong>
+        </a>
+      </section>
+      <section class="block">
+        <h2>Quick management</h2>
+        <nav class="quick-links admin-quick-links" aria-label="Quick management">
+          <a href="{% url 'locator' %}">{% include "partials/_icon.html" with icon="locator" %}Building Locator</a>
+          <a href="{% url 'safety_information' %}">{% include "partials/_icon.html" with icon="safety_information" %}Campus safety</a>
+          <a href="{% url 'contacts' %}">{% include "partials/_icon.html" with icon="contacts" %}Emergency contacts</a>
+          <a href="{% url 'announcements' %}">{% include "partials/_icon.html" with icon="announcements" %}Announcements</a>
+          {% if user.is_staff and perms.accounts.change_user %}
+            <a href="{% url 'admin:accounts_user_changelist' %}">{% include "partials/_icon.html" with icon="people" %}Manage accounts</a>
+          {% endif %}
+        </nav>
+      </section>
+    </div>
+  </div>
+</div>
 {% endblock %}

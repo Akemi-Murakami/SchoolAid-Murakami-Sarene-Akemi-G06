@@ -1,8 +1,9 @@
+from django import forms
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.forms import BaseUserCreationForm, UserChangeForm
 
-from .forms import normalize_email
+from .forms import ProfilePhotoField, normalize_email
 from .models import Role, User
 
 
@@ -16,6 +17,8 @@ class AdminUserCreationForm(BaseUserCreationForm):
 
 
 class AdminUserChangeForm(UserChangeForm):
+    profile_photo = ProfilePhotoField(required=False, widget=forms.FileInput())
+
     def clean_email(self):
         return normalize_email(self.cleaned_data["email"])
 

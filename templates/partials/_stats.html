@@ -1,0 +1,23 @@
+<section class="metrics{% if user_count != None %} admin-metrics{% endif %}" aria-label="Report totals">
+  {% if user_count != None %}
+    <div class="metric"><span class="tile">{% include "partials/_icon.html" with icon="people" %}</span>
+      <div>Registered users<strong>{{ user_count }}</strong></div>
+    </div>
+  {% endif %}
+  <div class="metric">
+    <span class="tile">{% include "partials/_icon.html" with icon="my_reports" %}</span>
+    <div>{% if not received %}Total submitted{% elif user_count != None %}Total reports{% else %}Received reports{% endif %}<strong>{{ counts.total }}</strong></div>
+  </div>
+  <div class="metric" data-status="pending">
+    <span class="tile">{% include "partials/_icon.html" with icon="pending" %}</span>
+    <div>Pending<strong>{{ counts.pending }}</strong></div>
+  </div>
+  <div class="metric" data-status="responding">
+    <span class="tile">{% include "partials/_icon.html" with icon="responding" %}</span>
+    <div>Responding<strong>{{ counts.responding }}</strong></div>
+  </div>
+  <div class="metric" data-status="resolved">
+    <span class="tile">{% include "partials/_icon.html" with icon="resolved" %}</span>
+    <div>Resolved<strong>{{ counts.resolved }}</strong></div>
+  </div>
+</section>

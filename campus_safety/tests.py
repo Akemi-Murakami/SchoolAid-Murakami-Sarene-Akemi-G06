@@ -23,7 +23,9 @@ class SafetyTests(TestCase):
             self.assertContains(response, name)
         self.assertContains(response, f'href="{self.url}" aria-current="page"')
         self.assertNotContains(response, "Update status")
-        self.assertEqual(Building.objects.filter(status="unverified", updated_at__isnull=True).count(), 2)
+        self.assertEqual(Building.objects.filter(
+            name__in=["RTL Building", "GLE Building"], status="unverified", updated_at__isnull=True
+        ).count(), 2)
 
     def test_student_and_unapproved_security_cannot_update(self):
         for role in [Role.STUDENT, Role.SECURITY]:

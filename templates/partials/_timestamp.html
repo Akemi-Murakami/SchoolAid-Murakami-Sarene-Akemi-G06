@@ -1,0 +1,1 @@
+{% load tz %}{% with stamp=value|timezone:"Asia/Manila" %}<time datetime="{{ stamp|date:'c' }}" title="Philippine time (UTC+8)">{{ stamp|date:"M j, Y, g:i:s A" }} PHT</time>{% endwith %}

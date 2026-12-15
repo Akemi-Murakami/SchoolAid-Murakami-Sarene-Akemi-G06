@@ -1,23 +1,79 @@
 {% extends "app_base.html" %}
 {% block title %}Emergency report{% endblock %}
 {% block app_content %}
-<h1>{{ report.get_emergency_type_display }}</h1>
-<section class="block">
-  <p><span class="safety-status" data-status="{{ report.status }}">{{ report.get_status_display }}</span></p>
-  {% if form %}<p>Reported by {{ report.reporter.full_name }}</p>{% endif %}
-  <p>{{ report.building.name }} · Floor {{ report.floor }} · Room {{ report.room }}</p>
-  <p>Submitted {{ report.created_at|date:"M j, Y, g:i a" }}</p>
-  <h2>Description</h2>
-  {{ report.description|linebreaks }}
-</section>
-{% if form %}
-  <form class="block form-narrow" method="post">
-    {% csrf_token %}
-    {% include "partials/_field.html" with field=form.status %}
-    <button class="btn btn-primary" type="submit">Update status</button>
-    <a class="btn btn-quiet" href="{% url 'responder_queue' %}">Back to responder queue</a>
-  </form>
-{% else %}
-  <a class="btn btn-quiet" href="{% url 'my_reports' %}">Back to my reports</a>
-{% endif %}
+<div data-live="detail">
+  <div class="row"><p class="eyebrow">Report #{{ report.pk }}</p>
+    <span class="priority" data-priority="{{ report.priority }}">{{ report.get_priority_display }}</span>
+  </div>
+  <h1>{{ report.get_emergency_type_display }}</h1>
+  <section class="block">
+    <h2>Report progress</h2>
+    <p>Submitted {% include "partials/_timestamp.html" with value=report.created_at only %}</p>
+    <p>{% if report.received_at %}Received in a verified responder inbox at {% include "partials/_timestamp.html" with value=report.received_at only %}{% else %}No responder inbox delivery recorded.{% endif %}
+    {% if report.status == "pending" %}<strong>Awaiting acknowledgment.</strong>{% endif %}</p>
+    <ol class="timeline">
+      {% for step in timeline %}
+      <li{% if step.reached %} class="reached"{% endif %}{% if step.current %} aria-current="step"{% endif %}>
+        <strong>{{ step.label }}</strong>
+        {% if step.actor %}<small>{% if step.value == "responding" %}Acknowledged{% else %}Resolved{% endif %} by {{ step.actor }}</small>{% endif %}
+        {% if step.current %}<small>Current status</small>{% endif %}
+        {% if step.time %}{% include "partials/_timestamp.html" with value=step.time only %}
+        {% elif step.reached %}<small>Time not recorded</small>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  <section class="block">
+    <div class="row"><h2>Incident details</h2><span class="safety-status" data-status="{{ report.status }}">{{ report.get_status_display }}</span></div>
+    {% if guardian_view %}
+      <p>Linked student: {{ guardian_student.full_name|default:"Your linked student" }}</p>
+      {% if report.priority == "sos" and report.status != "resolved" and report.building_id %}
+        <p><strong>Campus location</strong> &middot; {{ report.building.name }}</p>
+      {% else %}
+        <p>Detailed location is withheld to protect student privacy.</p>
+      {% endif %}
+      <p class="help">Confidential incident narratives are available only to authorized school responders.</p>
+    {% else %}
+      {% if not report.limited and report.affected_student %}<p>Affected student: {{ report.affected_student.full_name }}</p>{% endif %}
+      <p><strong>Location</strong> &middot; {{ report.location_display }}</p>
+      {% if report.limited %}
+        <p class="help">Private incident details are restricted to the assigned team.</p>
+      {% elif report.description %}
+        <h2>Description</h2>
+        {{ report.description|linebreaks }}
+      {% endif %}
+    {% endif %}
+    {% if received %}<p>Reported by {{ report.reporter.full_name }} &middot; {{ report.reporter.role.role_name }}</p>{% endif %}
+  </section>
+  {% if location_form %}
+  <section class="block sos-location">
+    <h2>Add or update location</h2>
+    <p class="help">Your SOS was already sent. Adding a location is optional and will not send another alert.</p>
+    <form class="report-form" method="post" id="report-submission" data-sos>
+      {% csrf_token %}
+      {{ location_form.submission_token }}
+      {% if location_form.submission_token.errors %}<p role="alert" class="form-error">Reload this alert before adding location details.</p>{% endif %}
+      {{ location_form.non_field_errors }}
+      {% include "incident_reports/_picker.html" with form=location_form %}
+      {% include "partials/_field.html" with field=location_form.location_details %}
+      <div class="actions">
+        <button class="btn btn-primary" type="submit">Save location</button>
+      </div>
+    </form>
+  </section>
+  {% endif %}
+  {% if form.errors and resolved %}<p role="alert" class="form-error">This report is already resolved.</p>{% endif %}
+  {% if form and not resolved %}
+    <form class="block form-narrow" method="post">
+      {% csrf_token %}
+      {% include "partials/_field.html" with field=form.status %}
+      <button class="btn btn-primary" type="submit">{% if report.status == "pending" %}Respond{% else %}Resolve{% endif %}</button>
+      <a class="btn btn-quiet" href="{% url 'responder_queue' %}">Back to responder queue</a>
+    </form>
+  {% elif received %}
+    <a class="btn btn-quiet" href="{% url 'responder_queue' %}">Back to Received Reports</a>
+  {% else %}
+    <a class="btn btn-quiet" href="{% url 'my_reports' %}">Back to my reports</a>
+  {% endif %}
+</div>
 {% endblock %}

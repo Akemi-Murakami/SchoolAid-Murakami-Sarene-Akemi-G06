@@ -1,0 +1,15 @@
+<section class="block active-emergencies">
+  <div class="row">
+    <h2>Active emergencies <span class="count">{{ active_count }}</span></h2>
+    {% if received %}
+      <a href="{% url 'responder_queue' %}">View received reports</a>
+    {% else %}
+      <a href="{% url 'my_reports' %}">View my reports</a>
+    {% endif %}
+  </div>
+  {% for report in active_reports %}
+    {% include "partials/_report_row.html" with responder=received guardian=guardian can_update=can_update %}
+  {% empty %}
+    <p class="empty">No active emergencies right now.</p>
+  {% endfor %}
+</section>

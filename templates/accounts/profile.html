@@ -12,6 +12,30 @@
     <dt>Member since</dt><dd>{{ user.created_at|date:"F j, Y" }}</dd>
   </dl>
 </section>
+{% if user.role.role_name == "Student" %}
+<section class="block">
+  <div class="row"><h2>My Parents/Guardians</h2><span class="verified-indicator">School verified</span></div>
+  {% for relationship in guardian_relationships %}
+    <div class="record">
+      <span><strong>{{ relationship.guardian.full_name }}</strong>
+        <small>{{ relationship.get_relationship_type_display }} &middot; {{ relationship.get_status_display }}</small>
+      </span>
+      {% if relationship.flagged_at %}
+        <span class="verification-pending">Flagged for school review</span>
+      {% elif relationship.status != "rejected" and relationship.status != "revoked" %}
+        <form method="post" action="{% url 'flag_guardian_relationship' relationship.pk %}" class="flag-form">
+          {% csrf_token %}
+          <label for="reason-{{ relationship.pk }}">Flag if incorrect or unauthorized</label>
+          <textarea id="reason-{{ relationship.pk }}" name="reason" maxlength="500" rows="2" required></textarea>
+          <button type="submit" class="btn btn-quiet">Flag for review</button>
+        </form>
+      {% endif %}
+    </div>
+  {% empty %}
+    <p class="empty">No parent or guardian requests have been associated with your account.</p>
+  {% endfor %}
+</section>
+{% endif %}
 <p class="actions">
   <a class="btn btn-primary" href="{% url 'profile_edit' %}">Edit profile</a>
   <a class="btn btn-quiet" href="{% url 'password_change' %}">Change password</a>

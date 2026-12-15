@@ -1,0 +1,9 @@
+<section class="block">
+  <div class="row"><h2>Campus safety</h2><a href="{% url 'safety_information' %}">View all</a></div>
+  {% for building in buildings %}
+    <div class="record">
+      <div><strong>{{ building.name }}</strong><small>{% if building.updated_at %}Updated {{ building.updated_at|date:"M j, g:i a" }}{% else %}No update yet{% endif %}</small></div>
+      {% include "partials/_safety_badge.html" %}
+    </div>
+  {% empty %}<p class="empty">Building information is unavailable.</p>{% endfor %}
+</section>

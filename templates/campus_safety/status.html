@@ -8,7 +8,7 @@
   {% for card in cards %}
     <article class="block safety-card">
       <div class="safety-card-heading">
-        <span class="building-icon" aria-hidden="true"></span>
+        {% include "partials/_icon.html" with icon="building" %}
         <div>
           <h2>{{ card.building.name }}</h2>
           <p class="safety-updated">Last updated
@@ -19,7 +19,7 @@
             {% endif %}
           </p>
         </div>
-        <span class="safety-status" data-status="{{ card.building.status }}">{{ card.building.get_status_display }}</span>
+        {% include "partials/_safety_badge.html" with building=card.building %}
       </div>
       {% if card.form %}
         <form class="safety-update" method="post" action="{% url 'safety_information' %}">

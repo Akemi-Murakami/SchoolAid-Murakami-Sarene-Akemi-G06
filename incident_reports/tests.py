@@ -5,10 +5,10 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import Role
-from accounts.tests import make_user
+from accounts.tests import make_user, verified_guardian_link
 from campus_safety.models import Building
 
-from .models import Report
+from .models import Announcement, EmergencyContact, Report
 
 
 class ReportTests(TestCase):
@@ -37,7 +37,11 @@ class ReportTests(TestCase):
         self.assertRedirects(response, reverse("report_detail", args=[report.pk]))
         self.assertEqual(report.reporter, self.student)
         self.assertEqual(report.status, Report.Status.PENDING)
-        self.assertContains(self.client.get(reverse("my_reports")), self.data["description"])
+        reports = self.client.get(reverse("my_reports"))
+        detail_url = reverse("report_detail", args=[report.pk])
+        self.assertContains(reports, f'href="{detail_url}"')
+        self.assertNotContains(reports, self.data["description"])
+        self.assertContains(self.client.get(detail_url), self.data["description"])
         self.assertRedirects(self.submit(), reverse("report_detail", args=[report.pk]))
         self.assertEqual(Report.objects.count(), 1)
 
@@ -72,7 +76,7 @@ class ReportTests(TestCase):
         self.assertContains(response, "Page not found", status_code=404)
         self.assertContains(response, f'href="{reverse("home")}"', status_code=404)
 
-    def test_approved_nurse_sees_only_medical_reports_and_can_update(self):
+    def test_approved_nurse_sees_both_types_and_only_medical_narratives(self):
         self.submit()
         medical = Report.objects.get()
         self.data.update(emergency_type="fire", description="Smoke in hallway", submission_token=uuid4())
@@ -85,9 +89,11 @@ class ReportTests(TestCase):
             content_type__app_label="incident_reports", codename="respond_to_report",
         ))
         queue = self.client.get(reverse("responder_queue"))
-        self.assertContains(queue, medical.description)
+        self.assertContains(queue, f'data-report="{medical.pk}"')
+        self.assertNotContains(queue, medical.description)
         self.assertNotContains(queue, fire.description)
-        self.assertEqual(self.client.get(reverse("responder_detail", args=[fire.pk])).status_code, 404)
+        self.assertContains(self.client.get(reverse("responder_detail", args=[medical.pk])), medical.description)
+        self.assertNotContains(self.client.get(reverse("responder_detail", args=[fire.pk])), fire.description)
         medical_url = reverse("responder_detail", args=[medical.pk])
         self.assertRedirects(self.client.post(medical_url, {"status": "responding"}), medical_url)
         medical.refresh_from_db()
@@ -97,3 +103,88 @@ class ReportTests(TestCase):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.student)
         self.assertEqual(client.post(self.create_url, self.data).status_code, 403)
+
+
+class RoutingTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = make_user("admin@school.test", Role.ADMIN)
+        cls.student = make_user("child@school.test", Role.STUDENT)
+        cls.teacher = make_user("teacher@school.test", Role.TEACHER)
+        cls.parent = make_user("parent@school.test", Role.PARENT)
+        cls.security = make_user("security@school.test", Role.SECURITY)
+
+    def submit(self, reporter, **extra):
+        self.client.force_login(reporter)
+        data = dict(emergency_type="fire", building=Building.objects.first().pk,
+                    description="Smoke", floor="2", room="201", submission_token=uuid4())
+        data.update(extra)
+        self.assertEqual(self.client.post(reverse("report_create"), data).status_code, 302)
+        return Report.objects.get(submission_id=data["submission_token"])
+
+    def grant(self, account, **data):
+        self.client.force_login(self.admin)
+        url = reverse("access_edit", args=[account.pk])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertRedirects(self.client.post(url, data), reverse("access"))
+
+    def test_linked_reports_and_unrelated_detail(self):
+        verified_guardian_link(self.parent, self.student, self.admin)
+        self.grant(self.teacher, links=[self.student.pk])
+        colleague = make_user("other@school.test", Role.TEACHER)
+        self.grant(colleague, links=[self.teacher.pk])
+        student_report = self.submit(self.student)
+        teacher_report = self.submit(self.teacher, affected_student=self.student.pk)
+        private = self.submit(colleague, description="Unrelated", affected_student=self.student.pk)
+        self.assertIsNone(private.affected_student)
+        for user, expected in [(self.parent, [teacher_report, student_report]),
+                               (self.teacher, [student_report]), (colleague, [teacher_report])]:
+            self.client.force_login(user)
+            page = self.client.get(reverse("responder_queue"))
+            self.assertEqual(list(page.context["reports"]), expected)
+            self.assertContains(page, f"Received Reports ({len(expected)})")
+            self.assertEqual(self.client.get(reverse("responder_detail", args=[private.pk])).status_code, 404)
+            url = reverse("responder_detail", args=[expected[0].pk])
+            self.assertEqual(self.client.get(url).status_code, 200)
+            self.assertEqual(self.client.post(url, {"status": "responding"}).status_code, 403)
+        self.assertEqual(Report.objects.count(), 3)
+
+    def test_security_and_status_transitions(self):
+        report = self.submit(self.teacher)
+        medical = self.submit(self.student, emergency_type="medical")
+        self.grant(self.security, approved="on")
+        self.client.force_login(self.security)
+        self.assertNotContains(self.client.get(reverse("responder_detail", args=[medical.pk])), medical.description)
+        url = reverse("responder_detail", args=[report.pk])
+        for status, expected in [("resolved", "pending"), ("responding", "responding"),
+                                 ("pending", "responding"), ("resolved", "resolved"), ("pending", "resolved")]:
+            self.client.post(url, {"status": status})
+            report.refresh_from_db()
+            self.assertEqual(report.status, expected)
+        self.client.force_login(self.teacher)
+        self.assertContains(self.client.get(reverse("my_reports")), "Resolved")
+
+    def test_contacts_and_announcements(self):
+        self.client.force_login(self.admin)
+        data = dict(name="Test contact", department="clinic", phone="invalid", availability="Weekdays")
+        self.client.post(reverse("contact_add"), data)
+        self.assertFalse(EmergencyContact.objects.exists())
+        data["phone"] = "0" * 10
+        self.assertRedirects(self.client.post(reverse("contact_add"), data), reverse("contacts"))
+        contact = EmergencyContact.objects.get()
+        data["name"] = "Updated"
+        self.client.post(reverse("contact_edit", args=[contact.pk]), data)
+        self.client.post(reverse("announcements"), {"message": "Campus update"})
+        delete = reverse("contact_delete", args=[contact.pk])
+        self.client.force_login(self.parent)
+        dashboard = self.client.get(reverse("parent_dashboard"))
+        self.assertContains(dashboard, f'href="{reverse("announcements")}">Announcements')
+        self.assertContains(self.client.get(reverse("announcements")), "Campus update")
+        self.assertContains(self.client.get(reverse("contacts")), "Updated")
+        self.client.post(delete)
+        self.assertTrue(EmergencyContact.objects.exists())
+        self.assertEqual(self.client.post(reverse("announcements"), {"message": "Denied"}).status_code, 403)
+        self.assertEqual(Announcement.objects.count(), 1)
+        self.client.force_login(self.admin)
+        self.client.post(delete)
+        self.assertFalse(EmergencyContact.objects.exists())

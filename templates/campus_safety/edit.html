@@ -1,0 +1,26 @@
+{% extends "app_base.html" %}
+{% block title %}Manage campus location{% endblock %}
+{% block app_content %}
+<h1>{% if place %}Edit location{% else %}Add location{% endif %}</h1>
+<p class="lead">Enter only verified information. Update room lists here and manage safety separately.</p>
+<form method="post" class="block report-form">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  {% include "partials/_field.html" with field=form.name %}
+  <div class="check"><label>{{ form.is_area }} {{ form.is_area.label }}</label>{{ form.is_area.errors }}</div>
+  {% include "partials/_field.html" with field=form.directory %}
+  {% include "partials/_field.html" with field=form.unplaced %}
+  <div class="actions">
+    <button type="submit" class="btn btn-primary">Save location</button>
+    <a class="btn btn-quiet" href="{% url 'locator' %}">Cancel</a>
+  </div>
+</form>
+{% if place.is_listed %}
+  <form method="post" class="block report-form" action="{% url 'location_archive' place.pk %}">
+    {% csrf_token %}
+    <h2>Archive location</h2>
+    <p>Hide this location from new reports and the directory. Existing reports stay available. You can restore it later.</p>
+    <button class="btn btn-quiet" type="submit">Archive {{ place.name }}</button>
+  </form>
+{% endif %}
+{% endblock %}

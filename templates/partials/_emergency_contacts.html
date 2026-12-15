@@ -1,0 +1,13 @@
+<section class="block">
+  <div class="row"><h2>Emergency contacts</h2><a href="{% url 'contacts' %}">All contacts</a></div>
+  {% for contact in emergency_contacts %}
+    <p class="record">
+      <span><strong>{{ contact.name }}</strong>
+        <small>{{ contact.get_department_display }} &middot; {{ contact.availability }}</small>
+      </span>
+      <a href="tel:{{ contact.dial_number }}">{{ contact.phone }}</a>
+    </p>
+  {% empty %}
+    <p class="empty">The school has not added emergency contacts yet.</p>
+  {% endfor %}
+</section>

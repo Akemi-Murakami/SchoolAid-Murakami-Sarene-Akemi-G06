@@ -1,28 +1,44 @@
 {% extends "app_base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block app_content %}
-<h1>{{ title }}</h1>
-{% if can_submit %}
-  <p><a class="btn btn-primary" href="{% url 'report_create' %}">Report an emergency</a></p>
-{% endif %}
-<div class="block table-wrap">
-  {% if reports %}
-    <table class="table">
-      <thead><tr><th>Emergency type</th><th>Building</th><th>Description</th><th>Date</th><th>Status</th></tr></thead>
-      <tbody>
-        {% for report in reports %}
-          <tr>
-            <td><a href="{% if responder %}{% url 'responder_detail' report.pk %}{% else %}{% url 'report_detail' report.pk %}{% endif %}">{{ report.get_emergency_type_display }}</a></td>
-            <td>{{ report.building.name }}</td>
-            <td>{{ report.description|truncatechars:100 }}</td>
-            <td>{{ report.created_at|date:"M j, Y, g:i a" }}</td>
-            <td><span class="safety-status" data-status="{{ report.status }}">{{ report.get_status_display }}</span></td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  {% else %}
-    <p class="empty">No emergency reports to display.</p>
-  {% endif %}
+<div class="hero">
+  <h1>{{ title }}</h1>
+  {% if can_submit %}<a class="btn btn-primary" href="{% url 'report_create' %}">Report an emergency</a>{% endif %}
 </div>
+<button id="filter-toggle" class="btn btn-quiet" aria-expanded="true" aria-controls="report-search" hidden>
+  {% include "partials/_icon.html" with icon="filters" %}Search and filters
+</button>
+<form id="report-search" class="block filters" method="post" action="{% if responder %}{% url 'responder_queue' %}{% if sos_first %}?order=sos{% endif %}{% else %}{% url 'my_reports' %}{% endif %}">
+  {% csrf_token %}
+  {% for field in filters %}
+    {% if not guardian or field.name != "building" %}{% include "partials/_field.html" %}{% endif %}
+  {% endfor %}
+  <div class="row">
+    <button class="btn btn-primary" type="submit">Filter</button>
+    <a href="{% if responder %}{% url 'responder_queue' %}{% else %}{% url 'my_reports' %}{% endif %}">Clear</a>
+  </div>
+</form>
+<section class="block" data-live="results" data-page="{{ page.number }}">
+  <div class="row">
+    <h2>{{ page.paginator.count }} report{{ page.paginator.count|pluralize }}</h2>
+    {% if can_update %}
+      <button class="btn btn-quiet" type="submit" form="report-search"
+              formaction="{% url 'responder_queue' %}{% if not sos_first %}?order=sos{% endif %}">
+        {% if sos_first %}Show newest first{% else %}Show SOS first{% endif %}
+      </button>
+    {% endif %}
+  </div>
+  {% for report in reports %}
+    {% include "partials/_report_row.html" %}
+  {% empty %}
+    <p class="empty">{% if filters.errors %}Check the filter values above.{% elif request.GET or request.POST %}No matching reports. Try clearing the filters.{% else %}No emergency reports to display.{% endif %}</p>
+  {% endfor %}
+  {% if page.has_other_pages %}
+    <nav class="pagination" aria-label="Page navigation">
+      {% if page.has_previous %}<button class="btn btn-quiet" type="submit" form="report-search" name="page" value="{{ page.previous_page_number }}">Previous</button>{% endif %}
+      <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<button class="btn btn-quiet" type="submit" form="report-search" name="page" value="{{ page.next_page_number }}">Next</button>{% endif %}
+    </nav>
+  {% endif %}
+</section>
 {% endblock %}

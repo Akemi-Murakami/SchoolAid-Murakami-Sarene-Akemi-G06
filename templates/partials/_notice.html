@@ -1,0 +1,61 @@
+<article class="record{% if notice.report.priority == 'sos' %} sos-item{% endif %}" data-notice="{{ notice.pk }}">
+  <div>
+    {% if not notice.read_at %}<span class="eyebrow">Unread</span>{% endif %}
+    {% if notice.report_id %}
+      {% if notice.report.priority == 'sos' %}<span class="priority" data-priority="sos">Urgent SOS</span>{% endif %}
+      <a href="{% if report_sender and notice.report.reporter_id == user.pk %}{% url 'report_detail' notice.report_id %}{% else %}{% url 'responder_detail' notice.report_id %}{% endif %}">{{ notice.get_kind_display }} #{{ notice.report_id }} &middot; {{ notice.get_status_display }}</a>
+      {% if user.role.role_name == "Parent/Guardian" %}
+        <strong class="{% if notice.report.priority == 'sos' %}urgent-alert{% endif %}">
+          {% if notice.report.priority == "sos" %}URGENT SOS ALERT{% else %}Emergency update{% endif %}
+        </strong>
+        <small>Student:
+          {% if notice.linked_student %}{{ notice.linked_student.full_name }}
+          {% elif notice.report.reporter.role.role_name == "Student" %}{{ notice.report.reporter.full_name }}
+          {% elif notice.report.affected_student %}{{ notice.report.affected_student.full_name }}
+          {% else %}Linked student{% endif %}
+        </small>
+        <small>Reference #{{ notice.report_id }} &middot; {{ notice.report.get_emergency_type_display }}</small>
+        <small>Submitted {% include "partials/_timestamp.html" with value=notice.report.created_at only %}</small>
+        <small>
+          {% if notice.report.status == "pending" %}
+            Emergency alert submitted. Waiting for a responder.
+          {% elif notice.report.status == "responding" %}
+            School staff are responding. A responder has acknowledged this report.
+          {% else %}
+            Emergency marked as resolved.
+          {% endif %}
+        </small>
+        <small>Current status: {{ notice.report.get_status_display }}</small>
+        {% if notice.report.priority == "sos" and notice.report.status != "resolved" and notice.report.building_id %}
+          <small>Authorized campus location: {{ notice.report.building.name }}</small>
+        {% endif %}
+      {% endif %}
+    {% elif notice.announcement_id %}
+      <a href="{% url 'announcements' %}#news-{{ notice.announcement_id }}">{{ notice.get_kind_display }}</a>
+    {% elif notice.link_event_id %}
+      <a href="{% if user.role.role_name == 'Administrator' %}{% url 'relationship_management' %}{% elif user.role.role_name == 'Student' %}{% url 'profile' %}{% else %}{% url 'parent_dashboard' %}{% endif %}">
+        {{ notice.link_event.get_action_display }} &middot; {{ notice.link_event.link.get_status_display }}
+      </a>
+      {% if user.role.role_name == "Student" %}
+        <small>{{ notice.link_event.link.guardian.full_name }} requested or updated a guardian relationship.</small>
+      {% elif user.role.role_name == "Parent/Guardian" %}
+        <small>Your relationship request status: {{ notice.link_event.link.get_status_display }}.</small>
+      {% else %}
+        <small>{{ notice.link_event.link.guardian.full_name }} &middot; Student ID {{ notice.link_event.link.student_number }}</small>
+      {% endif %}
+    {% else %}
+      <a href="{% url 'responder_queue' %}">{{ notice.get_kind_display }}</a>
+    {% endif %}
+    {% if notice.report_id %}
+      <small>Submitted {% include "partials/_timestamp.html" with value=notice.report.created_at only %}</small>
+    {% endif %}
+    {% if notice.kind != "new" or notice.created_at|date:"U" != notice.report.created_at|date:"U" %}
+      <small>Notified {% include "partials/_timestamp.html" with value=notice.created_at only %}</small>
+    {% endif %}
+  </div>
+  {% if not notice.read_at %}
+  <form method="post" action="{% url 'mark_read' notice.pk %}">
+    {% csrf_token %}<button type="submit" class="btn btn-quiet">Mark as read</button>
+  </form>
+  {% endif %}
+</article>

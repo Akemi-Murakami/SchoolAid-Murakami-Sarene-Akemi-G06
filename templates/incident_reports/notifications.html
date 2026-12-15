@@ -1,0 +1,24 @@
+{% extends "app_base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block app_content %}
+<div data-live="inbox">
+  <div class="hero">
+    <div><p class="eyebrow">{{ unread_count }} unread</p><h1>Notifications</h1></div>
+    {% if unread_count %}
+    <form action="{% url 'read_all' %}" method="post">
+      {% csrf_token %}<button class="btn btn-primary" type="submit">Mark all as read</button>
+    </form>
+    {% endif %}
+  </div>
+  <p class="lead">Newest first. Marking a message as read leaves the report status unchanged.</p>
+  <section class="block">
+    {% if pending_count != None %}
+      <p><a href="{% url 'responder_queue' %}?status=pending">Pending reports ({{ pending_count }})</a></p>
+    {% endif %}
+    {% for notice in page %}
+      {% include "partials/_notice.html" %}
+    {% empty %}<p class="empty">You have no notifications yet.</p>{% endfor %}
+    {% include "partials/_pagination.html" %}
+  </section>
+</div>
+{% endblock %}

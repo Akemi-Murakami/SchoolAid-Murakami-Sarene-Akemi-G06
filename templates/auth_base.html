@@ -1,17 +1,11 @@
 {% extends "base.html" %}
 {% block body %}
+{% include "partials/_icons.html" %}
 <div class="auth">
-  <section class="auth-brand">
-    <a class="wordmark" href="{% url 'home' %}">SchoolAid</a>
-    <div class="tap" aria-hidden="true"><span></span></div>
-    <p class="tagline">One tap.<br>Faster help.</p>
-    <p class="brand-note">Report school emergencies and keep staff and families informed from one place.</p>
-  </section>
+  <header>{% include "partials/_brand.html" %}</header>
   <main class="auth-form">
-    <div class="auth-form-inner">
-      {% include "partials/_messages.html" %}
-      {% block auth_content %}{% endblock %}
-    </div>
+    {% include "partials/_messages.html" %}
+    {% block auth_content %}{% endblock %}
   </main>
 </div>
 {% endblock %}

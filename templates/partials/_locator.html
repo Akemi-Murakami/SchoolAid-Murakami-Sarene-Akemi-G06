@@ -1,0 +1,10 @@
+<section class="block locator-search" aria-label="Campus Building Locator">
+  <div>
+    <h2>{% include "partials/_icon.html" with icon="locator" %} Campus Building Locator</h2>
+    <a href="{% url 'locator' %}">{% if manage %}Manage buildings and rooms{% elif on_locator %}Show all locations{% else %}Browse all locations{% endif %}</a>
+  </div>
+  <form action="{% url 'locator' %}" method="get" role="search">
+    <input name="q" type="search" maxlength="100" value="{{ query }}" placeholder="Building, area or room number" aria-label="Search by building, area or room number">
+    <button class="btn btn-quiet" type="submit">Search</button>
+  </form>
+</section>

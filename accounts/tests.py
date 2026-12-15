@@ -2,19 +2,34 @@ from unittest.mock import patch
 
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
-from .models import Role, User
+from .models import GuardianLinkRequest, Role, User
 
 PASSWORD = "Str0ng!pass99"
 
 
 def make_user(email="teacher@school.test", role=Role.TEACHER, **extra):
+    full_name = extra.pop("full_name", "Test User")
     return User.objects.create_user(
         email=email,
         password=PASSWORD,
-        full_name="Test User",
+        full_name=full_name,
         role=Role.objects.get(role_name=role),
         **extra,
+    )
+
+
+def verified_guardian_link(guardian, student, verified_by=None):
+    return GuardianLinkRequest.objects.create(
+        guardian=guardian,
+        student=student,
+        student_number=student.pk,
+        student_name=student.full_name,
+        relationship_type=GuardianLinkRequest.Relationship.GUARDIAN,
+        status=GuardianLinkRequest.Status.VERIFIED,
+        verified_at=timezone.now(),
+        verified_by=verified_by,
     )
 
 
@@ -74,6 +89,9 @@ class LoginLogoutTests(TestCase):
         make_user()
         response = self.client.post(reverse("login"), {"username": "teacher@school.test", "password": PASSWORD})
         self.assertRedirects(response, reverse("dashboard"), fetch_redirect_response=False)
+        dashboard = self.client.get(reverse("teacher_dashboard"))
+        self.assertContains(dashboard, "Welcome, Test")
+        self.assertNotContains(dashboard, "Welcome back")
 
     def test_invalid_login_shows_error(self):
         make_user()
@@ -123,11 +141,11 @@ class DashboardAccessTests(TestCase):
         self.client.force_login(make_user(role=Role.STUDENT))
         response = self.client.get(reverse("student_dashboard"))
         self.assertContains(response, f'href="{reverse("dashboard")}" aria-current="page">Dashboard')
-        self.assertContains(response, f'href="{reverse("profile")}">View my profile')
+        self.assertContains(response, f'href="{reverse("profile")}">My Profile')
         self.assertNotContains(response, "Coming in later phases")
 
         response = self.client.get(reverse("profile_edit"))
-        self.assertContains(response, f'href="{reverse("profile")}" aria-current="page">My profile')
+        self.assertContains(response, f'href="{reverse("profile")}" aria-current="page">My Profile')
 
     def test_user_cannot_open_another_roles_dashboard(self):
         self.client.force_login(make_user(role=Role.TEACHER))

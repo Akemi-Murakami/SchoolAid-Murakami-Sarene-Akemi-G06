@@ -1,0 +1,9 @@
+<h2>Quick access</h2>
+  <nav class="shortcuts" aria-label="Quick access">
+    <a href="{% url 'contacts' %}">Emergency Contacts{% include "partials/_icon.html" with icon="contacts" %}</a>
+    {% if not received %}<a href="{% url 'my_reports' %}">My reports{% include "partials/_icon.html" with icon="my_reports" %}</a>
+    {% elif guardian %}<a href="{% url 'announcements' %}">Announcements{% include "partials/_icon.html" with icon="announcements" %}</a>
+    {% else %}<a href="{% url 'notifications' %}">Notifications{% include "partials/_icon.html" with icon="notifications" %}</a>{% endif %}
+    <a href="{% url 'safety_information' %}">Safety information{% include "partials/_icon.html" with icon="safety_information" %}</a>
+    <a href="{% url 'profile' %}">View my profile{% include "partials/_icon.html" with icon="profile" %}</a>
+  </nav>

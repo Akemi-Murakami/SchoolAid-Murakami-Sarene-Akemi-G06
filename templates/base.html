@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Welcome{% endblock %} | SchoolAid</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'css/schoolaid.css' %}">
+  <script defer src="{% static 'js/schoolaid.js' %}?v=picker1"></script>
+  <style>
+    .skip:not(:focus) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+  </style>
+  <link rel="stylesheet" href="{% static 'css/schoolaid.css' %}?v=picker1">
 </head>
 <body>
 {% block body %}{% endblock %}

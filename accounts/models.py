@@ -2,6 +2,7 @@ from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
 from django.core.validators import RegexValidator
 from django.db import models
+from django.utils import timezone
 
 
 class Role(models.Model):
@@ -82,6 +83,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_staff = models.BooleanField(default=False)  
     created_at = models.DateTimeField(auto_now_add=True)
 
+    linked_students = models.ManyToManyField("self", symmetrical=False, blank=True, related_name="guardians")
+    monitored_reporters = models.ManyToManyField("self", symmetrical=False, blank=True, related_name="monitoring_teachers")
+
     objects = UserManager()
 
     USERNAME_FIELD = "email"
@@ -103,3 +107,80 @@ class User(AbstractBaseUser, PermissionsMixin):
     @property
     def dashboard_url_name(self):
         return ROLE_DASHBOARDS.get(self.role.role_name, "profile")
+
+
+class LoginWindow(models.Model):
+    """Shared fixed-window counters across WSGI workers. No plaintext identifiers."""
+
+    digest = models.CharField(max_length=64, primary_key=True)
+    attempts = models.PositiveIntegerField(default=0)
+    expires_at = models.DateTimeField(db_index=True)
+
+
+class GuardianLinkRequest(models.Model):
+    """A submitted claim whose verified state is the guardian relationship."""
+
+    class Relationship(models.TextChoices):
+        MOTHER = "mother", "Mother"
+        FATHER = "father", "Father"
+        GUARDIAN = "guardian", "Legal Guardian"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending Verification"
+        VERIFIED = "verified", "Verified"
+        REJECTED = "rejected", "Rejected"
+        REVOKED = "revoked", "Revoked"
+
+    guardian = models.ForeignKey(User, on_delete=models.PROTECT, related_name="student_requests")
+                                                                                           
+    student_number = models.PositiveIntegerField()
+    student_name = models.CharField(max_length=150)
+    student = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="guardian_requests")
+    relationship_type = models.CharField(max_length=10, choices=Relationship.choices, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(default=timezone.now, null=True, editable=False)
+    verified_at = models.DateTimeField(null=True, editable=False)
+    verified_by = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="verified_links")
+    flagged_at = models.DateTimeField(null=True, editable=False)
+    revision = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        constraints = [
+            models.UniqueConstraint(fields=["guardian", "student_number"], name="unique_guardian_student_claim"),
+            models.CheckConstraint(
+                condition=models.Q(student__isnull=True) | models.Q(student=models.F("student_number")),
+                name="guardian_claim_matches_student",
+            ),
+            models.CheckConstraint(
+                condition=(models.Q(status__in=["pending", "rejected"])
+                           | models.Q(status__in=["verified", "revoked"], student__isnull=False)),
+                name="guardian_requires_matched_student",
+            ),
+        ]
+
+    @property
+    def relationship_label(self):
+        return self.get_relationship_type_display() or "Relationship not recorded"
+
+
+class GuardianLinkEvent(models.Model):
+    """Append a history entry for each request and school decision, including repeat reviews."""
+
+    class Action(models.TextChoices):
+        REQUEST = "request", "Link requested"
+        APPROVE = "approve", "Link approved"
+        REJECT = "reject", "Request rejected"
+        REVOKE = "revoke", "Link revoked"
+        FLAG = "flag", "Flagged for review"
+        REVIEW = "review", "Review completed"
+
+    link = models.ForeignKey(GuardianLinkRequest, on_delete=models.PROTECT, related_name="events")
+    actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name="link_actions")
+    action = models.CharField(max_length=10, choices=Action.choices)
+    relationship_type = models.CharField(max_length=10, choices=GuardianLinkRequest.Relationship.choices, blank=True)
+    notes = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")

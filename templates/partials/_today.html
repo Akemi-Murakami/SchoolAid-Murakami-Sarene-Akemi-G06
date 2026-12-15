@@ -1,0 +1,6 @@
+{% load tz %}
+{% get_current_timezone as school_timezone %}
+<p class="today">
+  {% include "partials/_icon.html" with icon="calendar" %}
+  <span data-dashboard-date="{{ school_timezone }}">{% now "l, F j, Y" %}</span>
+</p>

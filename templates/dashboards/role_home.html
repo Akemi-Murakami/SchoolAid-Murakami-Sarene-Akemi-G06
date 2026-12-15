@@ -1,18 +1,71 @@
 {% extends "app_base.html" %}
 {% block title %}{{ page_title }}{% endblock %}
 {% block app_content %}
-<h1>{{ page_title }}</h1>
-<p class="lead">{{ intro }}</p>
+<header class="dashboard-welcome">
+  <div>
+    <h1>{% if guardian %}Welcome, {{ user.get_short_name }}{% else %}{{ page_title }}{% endif %}</h1>
+    {% include "partials/_today.html" %}
+  </div>
+  {% if not report_sender %}
+    <a href="{% url 'locator' %}">Campus Building Locator</a>
+  {% endif %}
+</header>
 
-<section class="block">
-  <h2>Notifications</h2>
-  <p class="empty">Nothing new right now.</p>
-</section>
+{% if responder_home %}
+  {% if counts %}
+  <div class="responder-dashboard" data-live="dashboard">
+    {% include "partials/_stats.html" %}
+    {% include "partials/_response_board.html" with responder=True can_update=True %}
+  </div>
+  {% else %}
+  <section class="block approval-message">
+    <h2>Responder access requires approval</h2>
+    <p>Ask a school administrator to verify your account before viewing reports.</p>
+    <a href="{% url 'notifications' %}">Check notifications</a>
+  </section>
+  {% endif %}
+{% elif guardian %}
+<div class="parent-dashboard" data-live="dashboard">
+  <section class="block parent-children">
+    <div class="row">
+      <h2>My Children</h2>
+      <a class="btn btn-primary" href="{% url 'link_student' %}">{% include "partials/_icon.html" with icon="people" %}Link Student</a>
+    </div>
+    {% for relationship in relationships %}
+      <p class="record">
+        <span><strong>{{ relationship.student.full_name }}</strong>
+          <small>Student #{{ relationship.student_id }} &middot; {{ relationship.get_relationship_type_display }}</small>
+        </span>
+        <span class="verified-indicator">Verified</span>
+      </p>
+    {% empty %}
+      <p class="empty">No students are verified with your account yet.</p>
+    {% endfor %}
+    {% for link in pending_links %}
+      <p class="record"><span>Student linking request</span><span class="verification-pending">Pending verification</span></p>
+    {% endfor %}
+  </section>
 
-<section class="block">
-  <h2>Coming in later phases</h2>
-  <ul class="plain">
-    {% for item in upcoming %}<li>{{ item }}</li>{% endfor %}
-  </ul>
-</section>
+  <section class="block parent-active-updates">
+    <div class="row"><h2>Active Emergency Updates</h2><a href="{% url 'responder_queue' %}">View all</a></div>
+    {% for report in active_reports %}
+      {% include "partials/_report_row.html" with responder=True guardian=True can_update=False %}
+    {% empty %}
+      <p class="empty">No active emergencies for verified linked students.</p>
+    {% endfor %}
+  </section>
+
+  <div class="parent-bottom">
+    <section class="block parent-notifications">
+      <div class="row"><h2>Recent Notifications</h2><a href="{% url 'notifications' %}">All notifications</a></div>
+      {% for notice in recent_notifications %}
+        {% include "partials/_notice.html" %}
+      {% empty %}
+        <p class="empty">No recent notifications.</p>
+      {% endfor %}
+    </section>
+    {% include "partials/_emergency_contacts.html" %}
+  </div>
+</div>
+{% endif %}
 {% endblock %}

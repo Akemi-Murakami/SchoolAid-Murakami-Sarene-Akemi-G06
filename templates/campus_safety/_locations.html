@@ -1,0 +1,40 @@
+<div class="locator-results">
+{% for place, groups in results %}
+  <section class="block location-card" data-location="{{ place.name }}">
+    {% if place.is_area %}
+      <h2>{% include "partials/_icon.html" with icon="locator" %} {{ place.name }}</h2>
+      <p class="help">Floor and room optional</p>
+    {% else %}
+      <details{% if query %} open{% endif %}>
+        <summary>{{ place.name }}</summary>
+        {% for floor, rooms in groups %}
+          <details class="floor-group" data-floor="{{ floor }}"{% if query %} open{% endif %}>
+            <summary>{% if floor %}Floor {{ floor }}{% else %}Floor unconfirmed{% endif %}
+              <small>{% if rooms %}{{ rooms|length }} room{{ rooms|length|pluralize }}{% else %}Manual entry{% endif %}</small>
+            </summary>
+            <div class="room-list">
+              {% for room in rooms %}
+                {% if can_report %}
+                  <a href="{% url 'report_create' %}?building={{ place.pk }}&amp;floor={{ floor|urlencode }}&amp;room={{ room|urlencode }}" aria-label="{% if in_form %}Use{% else %}Report at{% endif %} {{ place.name }}, {{ room }}">{{ room }}</a>
+                {% else %}<button type="button" aria-pressed="false" class="room-choice">{{ room }}</button>{% endif %}
+              {% empty %}
+                <span class="help">Room numbers unconfirmed</span>
+                {% if can_report %}<a href="{% url 'report_create' %}?building={{ place.pk }}&amp;floor={{ floor|urlencode }}">Enter room manually</a>{% endif %}
+              {% endfor %}
+            </div>
+            {% if not can_report %}<output class="room-selection" aria-live="polite"></output>{% endif %}
+          </details>
+        {% empty %}<p class="help">No confirmed floors or rooms yet.</p>{% endfor %}
+      </details>
+    {% endif %}
+    {% if manage or can_report %}
+      <div class="location-actions">
+        {% if manage %}<a href="{% url 'location_edit' place.pk %}">Edit location</a>{% endif %}
+        {% if can_report %}<a href="{% url 'report_create' %}?building={{ place.pk }}">{% if in_form %}Use this location{% else %}Report here{% endif %}</a>{% endif %}
+      </div>
+    {% endif %}
+  </section>
+{% empty %}
+  <p class="empty">No matching locations. Try a different building, area or room number.</p>
+{% endfor %}
+</div>

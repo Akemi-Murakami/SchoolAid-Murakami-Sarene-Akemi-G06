@@ -1,0 +1,26 @@
+<section class="campus-picker" aria-labelledby="picker-title">
+  <h2 id="picker-title">Campus Building Locator</h2>
+  <div id="picker-controls" hidden>
+    <label for="place-search">Search buildings, rooms and campus areas</label>
+    <input type="search" id="place-search" maxlength="100" placeholder="Building, area or room number">
+    <div id="places" class="picker-grid" role="group" aria-label="Buildings and campus areas"></div>
+    <p id="no-places" role="status" hidden>No matches. Try a shorter name or room number.</p>
+    <div id="levels" hidden>
+      <h3>Floor</h3>
+      <div class="picker-grid" role="group" aria-label="Floor"></div>
+    </div>
+    <div id="rooms" hidden>
+      <h3>Room</h3>
+      <div class="picker-grid" role="group" aria-label="Room"></div>
+    </div>
+  </div>
+  <div id="picker-fallback">
+    <a href="{% url 'locator' %}" target="_blank" rel="noopener">Check the campus directory</a>
+    {% include "partials/_field.html" with field=form.building %}
+    {% include "partials/_field.html" with field=form.floor %}
+    {% include "partials/_field.html" with field=form.room %}
+  </div>
+  <p id="manual-note" hidden>No confirmed room list for this floor. Enter the room manually.</p>
+  <p id="selection" role="status" hidden><strong>Selected location</strong> <span></span></p>
+  {{ locations|json_script:"location-data" }}
+</section>

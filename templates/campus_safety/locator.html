@@ -1,0 +1,22 @@
+{% extends "app_base.html" %}
+{% block title %}Campus Building Locator{% endblock %}
+{% block app_content %}
+<div class="hero">
+  <h1>Campus Building Locator</h1>
+  {% if manage %}<a class="btn btn-primary" href="{% url 'location_add' %}">Add location</a>{% endif %}
+</div>
+<p class="lead">Select a building, expand a floor and choose a room. {% if can_report %}Choose a room to open a report with the location filled in.{% endif %}</p>
+{% include "partials/_locator.html" with on_locator=True manage=False %}
+{% if query %}<h2>Results for &ldquo;{{ query }}&rdquo;</h2>{% endif %}
+{% include "campus_safety/_locations.html" %}
+{% if archived %}
+  <section class="block">
+    <h2>Archived locations</h2>
+    {% for location in archived %}
+      <form class="record" method="post" action="{% url 'location_restore' location.pk %}">
+        {% csrf_token %}{{ location.name }}<button class="btn btn-quiet" type="submit">Restore</button>
+      </form>
+    {% endfor %}
+  </section>
+{% endif %}
+{% endblock %}

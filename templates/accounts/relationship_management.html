@@ -1,0 +1,73 @@
+{% extends "app_base.html" %}
+{% block title %}Student–Guardian relationships{% endblock %}
+{% block app_content %}
+<div class="hero">
+  <div><h1>Student–Guardian Relationships</h1><p class="today">Verify submitted requests against approved school records. Every decision is recorded.</p></div>
+</div>
+<form class="block relationship-search" method="get">
+  <label for="relationship-search">Search by Student ID, student name, or guardian account</label>
+  <div class="actions">
+    <input id="relationship-search" name="q" value="{{ search_term }}" maxlength="100">
+    <select name="status" aria-label="Filter by verification status">
+      <option value="">All statuses</option>
+      {% for value, label in statuses %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary" type="submit">Search</button>
+  </div>
+</form>
+<section class="block">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Request</th><th>Guardian account</th><th>Student claim</th><th>Status</th><th>Review action</th></tr></thead>
+      <tbody>
+      {% for link in page %}
+        <tr>
+          <td>#{{ link.pk }}<small>Submitted {{ link.created_at|date:"M j, Y, g:i a" }}</small>
+            {% if link.flagged_at %}<span class="verification-pending">Flagged for review</span>{% endif %}
+          </td>
+          <td>{{ link.guardian.full_name }}<small>{{ link.guardian.email }}</small></td>
+          <td>
+            Claimed ID {{ link.student_number }}<small>{{ link.student_name }}</small>
+            {% if link.student %}<small>Account: {{ link.student.full_name }} (#{{ link.student_id }})</small>
+            {% else %}<small>No matching student account</small>{% endif %}
+            <small>{{ link.relationship_label }}</small>
+          </td>
+          <td>
+            <span class="{% if link.status == 'verified' %}verified-indicator{% else %}verification-pending{% endif %}">
+              {{ link.get_status_display }}
+            </span>
+            {% if link.verified_by %}<small>Decision by {{ link.verified_by.full_name }}</small>{% endif %}
+          </td>
+          <td>
+            {% if link.status != "verified" or link.flagged_at %}
+            <form method="post" action="{% url 'relationship_review' link.pk %}" class="review-form">
+              {% csrf_token %}
+              <label class="check"><input type="checkbox" name="records_checked" value="on">I checked approved school records</label>
+              <label for="notes-{{ link.pk }}">Review notes</label>
+              <textarea id="notes-{{ link.pk }}" name="notes" rows="2" maxlength="500"></textarea>
+              <button class="btn btn-primary" name="decision" value="approve" type="submit">Approve</button>
+              <button class="btn btn-quiet" name="decision" value="reject" type="submit">Reject</button>
+            </form>
+            {% endif %}
+            {% if link.status == "verified" %}
+            <form method="post" action="{% url 'relationship_review' link.pk %}" class="review-form">
+              {% csrf_token %}
+              <label for="revoke-notes-{{ link.pk }}">Revocation notes</label>
+              <textarea id="revoke-notes-{{ link.pk }}" name="notes" rows="2" maxlength="500"></textarea>
+              <button class="btn btn-quiet" name="decision" value="revoke" type="submit">Revoke relationship</button>
+            </form>
+            {% endif %}
+            {% for event in link.events.all %}
+              <small>{{ event.get_action_display }} by {{ event.actor.full_name }} &middot; {{ event.created_at|date:"M j, Y, g:i a" }}{% if event.notes %}: {{ event.notes }}{% endif %}</small>
+            {% endfor %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5">No relationship requests match this search.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "partials/_pagination.html" with page=page %}
+</section>
+{% endblock %}

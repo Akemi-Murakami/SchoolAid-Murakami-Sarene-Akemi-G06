@@ -1,0 +1,34 @@
+<section class="block recent">
+  <div class="row">
+    <h2>{% if queue %}Received reports <span class="count">{{ incoming_count }}</span>{% elif teacher %}My recent reports{% else %}Recent reports{% endif %}</h2>
+    <a href="{% if received %}{% url 'responder_queue' %}{% else %}{% url 'my_reports' %}{% endif %}">View all</a>
+  </div>
+  {% for report in recent %}
+    <a class="record" href="{% if received %}{% url 'responder_detail' report.pk %}{% else %}{% url 'report_detail' report.pk %}{% endif %}">
+      <div>
+        {% if report.priority == 'sos' %}<span class="priority" data-priority="sos">Urgent SOS</span>{% endif %}
+        <strong>{{ report.get_emergency_type_display }}</strong> <span class="reference">#{{ report.pk }}</span>
+        {% if guardian %}
+          <small>Student:
+            {% if report.reporter.role.role_name == "Student" %}{{ report.reporter.full_name }}
+            {% elif report.affected_student %}{{ report.affected_student.full_name }}
+            {% else %}Linked student{% endif %}
+            {% if report.priority == "sos" and report.status != "resolved" and report.building_id %}&middot; {{ report.building.name }}{% endif %}
+            &middot; {% include "partials/_timestamp.html" with value=report.created_at only %}
+          </small>
+        {% else %}
+          <small>{{ report.location_display }} &middot; {% include "partials/_timestamp.html" with value=report.created_at only %}</small>
+        {% endif %}
+      </div>
+      <span class="report-action">
+        <span class="safety-status" data-status="{{ report.status }}">{{ report.get_status_display }}</span>
+      </span>
+    </a>
+  {% empty %}
+    <div class="empty">
+      {% if queue %}No reports from assigned accounts yet.
+      {% elif received %}No reports in your current queue.
+      {% else %}You haven&rsquo;t submitted a report yet. Track your reports here after submission.{% endif %}
+    </div>
+  {% endfor %}
+</section>

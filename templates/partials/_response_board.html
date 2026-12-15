@@ -1,0 +1,12 @@
+<section class="block incoming-queue">
+  <div class="row">
+    <h2>Incoming emergencies <span class="count">{{ queue_count }}</span></h2>
+    <a href="{% url 'responder_queue' %}">View all reports</a>
+  </div>
+  <p class="help">Urgent SOS alerts are listed first. Respond to acknowledge an emergency.</p>
+  {% for report in queue_reports %}
+    {% include "partials/_report_row.html" with responder=True can_update=can_update %}
+  {% empty %}
+    <p class="empty">No active emergencies in your queue.</p>
+  {% endfor %}
+</section>

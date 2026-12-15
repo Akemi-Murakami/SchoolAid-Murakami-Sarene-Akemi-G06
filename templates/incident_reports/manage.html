@@ -1,0 +1,26 @@
+{% extends "app_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block app_content %}
+<h1>{{ title }}</h1>
+<form class="block form-narrow" method="post">
+  {% csrf_token %}
+  {% if back == "access" %}
+    <p>Confirm the account holder and role with the school before granting access. Review the selected permissions and links below.</p>
+  {% endif %}
+  {% if subject %}<h2>{{ subject }}</h2>{% endif %}
+  {% if form %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      {% if field.name == "approved" or field.name == "safety" %}
+        <div class="check"><label>{{ field }} {{ field.label }}</label><p class="help">{{ field.help_text }}</p></div>
+      {% elif field.name == "links" %}
+      <fieldset><legend>{{ field.label }}</legend>
+        {{ field.errors }}{{ field }}<p class="help">Select only school-verified relationships.</p>
+      </fieldset>
+      {% else %}{% include "partials/_field.html" %}{% endif %}
+    {% endfor %}
+  {% else %}<p>Remove this contact from the directory?</p>{% endif %}
+  <button class="btn btn-primary" type="submit">{{ title }}</button>
+  <a class="btn btn-quiet" href="{% url back %}">Cancel</a>
+</form>
+{% endblock %}

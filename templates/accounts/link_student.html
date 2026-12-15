@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% block title %}Link a student{% endblock %}
+{% block app_content %}
+<h1>Link a student</h1>
+<p class="lead">Submit a request for school staff to verify against approved school records. Student information and emergency updates are not available until verification.</p>
+<form class="block form-narrow" method="post">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  {% include "partials/_field.html" with field=form.student_number %}
+  {% include "partials/_field.html" with field=form.student_name %}
+  {% include "partials/_field.html" with field=form.relationship_type %}
+  <button class="btn btn-primary" type="submit">Submit for verification</button>
+  <a class="btn btn-quiet" href="{% url 'parent_dashboard' %}">Cancel</a>
+</form>
+{% endblock %}

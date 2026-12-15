@@ -1,15 +1,89 @@
 {% extends "app_base.html" %}
-{% block title %}Student dashboard{% endblock %}
+{% block title %}{% if teacher %}Teacher{% else %}Student{% endif %} dashboard{% endblock %}
 {% block app_content %}
-<h1>Student dashboard</h1>
-<section class="block">
-  <h2>Emergency reports</h2>
-  <a class="btn btn-primary" href="{% url 'report_create' %}">Report an emergency</a>
-  <a class="btn btn-quiet" href="{% url 'my_reports' %}">My reports</a>
+<header class="dashboard-welcome">
+  <div>
+    <h1>Welcome, {{ user.get_short_name }}</h1>
+    {% include "partials/_today.html" %}
+  </div>
+</header>
+
+<section class="block assistance-card" aria-labelledby="assistance-heading">
+  <div class="assistance-copy">
+    <h2 id="assistance-heading">Emergency assistance</h2>
+    <p>If you are in immediate danger, contact local emergency services directly when it is safe.</p>
+  </div>
+  <div class="assistance-actions">
+    <a class="btn sos-primary" href="{% url 'sos_create' %}">
+      {% include "partials/_icon.html" with icon="report_create" %}
+      <span>SOS Emergency<small>Send an alert now</small></span>
+    </a>
+    <a class="btn report-outline" href="{% url 'report_create' %}">
+      {% include "partials/_icon.html" with icon="my_reports" %}Report Emergency
+    </a>
+  </div>
 </section>
-<section class="block">
-  <h2>My profile</h2>
-  <p>Review your account details and update your contact information.</p>
-  <a class="btn btn-primary" href="{% url 'profile' %}">View my profile</a>
-</section>
+
+<div data-live="dashboard">
+  <section class="metrics student-metrics" aria-label="My report statistics">
+    <a class="metric" href="{% url 'my_reports' %}">
+      <span class="tile">{% include "partials/_icon.html" with icon="my_reports" %}</span>
+      <span>Total Submitted<strong>{{ counts.total }}</strong></span>
+    </a>
+    <a class="metric" data-status="pending" href="{% url 'my_reports' %}?status=pending">
+      <span class="tile">{% include "partials/_icon.html" with icon="pending" %}</span>
+      <span>Pending<strong>{{ counts.pending }}</strong></span>
+    </a>
+    <a class="metric" data-status="responding" href="{% url 'my_reports' %}?status=responding">
+      <span class="tile">{% include "partials/_icon.html" with icon="responding" %}</span>
+      <span>Responding<strong>{{ counts.responding }}</strong></span>
+    </a>
+    <a class="metric" data-status="resolved" href="{% url 'my_reports' %}?status=resolved">
+      <span class="tile">{% include "partials/_icon.html" with icon="resolved" %}</span>
+      <span>Resolved<strong>{{ counts.resolved }}</strong></span>
+    </a>
+  </section>
+
+  <section class="block recent dashboard-recent">
+    <div class="row"><h2>My Recent Reports</h2><a href="{% url 'my_reports' %}">View All</a></div>
+    {% for report in recent %}
+      <a class="record recent-report" href="{% url 'report_detail' report.pk %}">
+        <span class="recent-report-main">
+          {% if report.priority == "sos" %}<span class="priority" data-priority="sos">SOS</span>{% endif %}
+          <strong>
+            {% if report.priority == "sos" and report.emergency_type == "other" %}
+              SOS Emergency
+            {% else %}
+              {{ report.get_emergency_type_display }}
+            {% endif %}
+          </strong>
+          <span class="reference">#{{ report.pk }}</span>
+          <small>{{ report.location_display }} &middot; {% include "partials/_timestamp.html" with value=report.created_at only %}</small>
+        </span>
+        <span class="safety-status" data-status="{{ report.status }}">{{ report.get_status_display }}</span>
+      </a>
+    {% empty %}
+      <p class="empty">No reports yet. Your submitted reports will appear here.</p>
+    {% endfor %}
+  </section>
+
+  <div class="dashboard-bottom">
+    {% include "partials/_resources.html" %}
+    <section class="block quick-access-card">
+      <h2>Quick Access</h2>
+      <nav class="quick-links" aria-label="Quick access">
+        <a href="{% url 'locator' %}">{% include "partials/_icon.html" with icon="locator" %}Building Locator</a>
+        <a href="{% url 'contacts' %}">{% include "partials/_icon.html" with icon="contacts" %}Emergency Contacts</a>
+        <a href="{% url 'my_reports' %}">{% include "partials/_icon.html" with icon="my_reports" %}My Reports</a>
+        <a href="{% url 'profile' %}">{% include "partials/_icon.html" with icon="profile" %}My Profile</a>
+        {% if teacher and has_received_access %}
+          <a class="received-summary" href="{% url 'responder_queue' %}">
+            {% include "partials/_icon.html" with icon="responder_queue" %}
+            <span><strong>Received Reports</strong><small>{{ incoming_pending }} pending &middot; {{ incoming_count }} total</small></span>
+          </a>
+        {% endif %}
+      </nav>
+    </section>
+  </div>
+</div>
 {% endblock %}

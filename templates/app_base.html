@@ -1,32 +1,69 @@
 {% extends "base.html" %}
 {% block body %}
-<div class="shell">
+<a class="skip" href="#content">Skip to main content</a>
+{% include "partials/_icons.html" %}
+<div class="shell" data-updates="{% url 'updates' %}" data-home="{% url 'dashboard' %}"
+     data-account="{{ user.pk }}-{{ user.role_id }}" data-approved="{{ approved|yesno:'true,false' }}">
   <aside class="sidebar">
-    <a class="wordmark" href="{% url 'dashboard' %}">SchoolAid</a>
-    <nav aria-label="Main">
+    <div class="brand-row">
+      {% include "partials/_brand.html" %}
+      <button type="button" id="menu-button" aria-controls="main-navigation" aria-expanded="true" hidden>
+        {% include "partials/_icon.html" with icon="menu" %} Menu
+      </button>
+    </div>
+    <nav aria-label="Main" id="main-navigation">
       <ul>
         {% for item in nav_items %}
-        <li>
+        <li{% if item.url_name == "safety_information" %} class="section-start"{% endif %}>
           {% if item.url_name %}
-          <a href="{% url item.url_name %}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>
+          <a href="{% url item.url_name %}"{% if item.url_name == 'responder_queue' %} data-queue{% endif %}{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}{% include "partials/_icon.html" with icon=item.icon %}</a>
           {% else %}
-          <span class="nav-soon">{{ item.label }}<small>Coming soon</small></span>
+          <span class="restricted"><span>{{ item.label }}<small>Approval required</small></span>{% include "partials/_icon.html" with icon=item.icon %}</span>
           {% endif %}
         </li>
         {% endfor %}
+        {% if user.is_staff %}
+          <li class="section-start"><a href="{% url 'admin:index' %}" aria-label="Manage accounts and roles">Accounts and roles{% include "partials/_icon.html" with icon="people" %}</a></li>
+        {% endif %}
       </ul>
     </nav>
-    {% if user.is_staff %}<a class="nav-extra" href="{% url 'admin:index' %}">Manage accounts and roles</a>{% endif %}
   </aside>
   <div class="main">
     <header class="topbar">
-      <a class="me" href="{% url 'profile' %}">
+      <strong class="page-title">{{ current_page }}</strong>
+      <details class="notification-menu">
+        <summary class="bell" aria-label="Notifications and alert sound settings" aria-live="polite" aria-atomic="true">
+          {% include "partials/_icon.html" with icon="notifications" %}<span>{{ unread_count }}</span>
+        </summary>
+        <div class="notification-panel">
+          <a class="btn btn-primary btn-block" href="{% url 'notifications' %}">View notifications</a>
+          <fieldset class="sound-settings">
+            <legend>Alert sound settings</legend>
+            <label class="check" for="alert-sound-toggle">
+              <input id="alert-sound-toggle" type="checkbox">Play alert sounds
+            </label>
+            <label class="sound-volume" for="alert-sound-volume">
+              Volume <input id="alert-sound-volume" type="range" min="0" max="1" step="0.05" value="0.5">
+            </label>
+            <div class="sound-actions">
+              <button class="btn btn-quiet" id="enable-alert-sounds" type="button">Enable alert sounds</button>
+              <button class="btn btn-quiet" id="test-alert-sound" type="button">Test sound</button>
+              <button class="btn btn-quiet" id="mute-current-alert" type="button">Mute current alert</button>
+            </div>
+            <p id="sound-status" class="help" role="status" aria-live="polite">Alert sounds are off.</p>
+          </fieldset>
+        </div>
+      </details>
+      <a class="me" aria-label="My profile, {{ user.full_name }}, {{ user.role.role_name }}" href="{% url 'profile' %}">
         {% if user.profile_photo %}<img class="avatar" src="{% url 'profile_photo' %}" alt="">{% else %}<span class="avatar">{{ user.full_name|slice:":1"|upper }}</span>{% endif %}
-        <span>{{ user.full_name }}<small>{{ user.role.role_name }}</small></span>
+        <span class="identity"><b>{{ user.full_name }}</b><small>{{ user.role.role_name }}</small></span>
       </a>
-      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-quiet" type="submit">Log out</button></form>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+        <button class="btn btn-quiet logout" type="submit" aria-label="Log out">{% include "partials/_icon.html" with icon="logout" %}<span>Log out</span></button>
+      </form>
     </header>
-    <main class="content">
+    <main class="content" id="content" tabindex="-1">
+      <p class="message message-warning" id="update-warning" role="status" hidden>Live updates interrupted. Retrying automatically.</p>
       {% include "partials/_messages.html" %}
       {% block app_content %}{% endblock %}
     </main>

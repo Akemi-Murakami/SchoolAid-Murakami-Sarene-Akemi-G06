@@ -1,5 +1,7 @@
 {% if messages %}
 <div class="messages" role="status">
-  {% for message in messages %}<p class="message message-{{ message.tags }}">{{ message }}</p>{% endfor %}
+  {% for message in messages %}
+    <p class="message message-{{ message.tags }}"{% if "submission-success" in message.tags %} data-submission-success{% endif %}>{{ message }}</p>
+  {% endfor %}
 </div>
 {% endif %}

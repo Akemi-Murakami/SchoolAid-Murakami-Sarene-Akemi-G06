@@ -1,0 +1,16 @@
+{% extends "app_base.html" %}
+{% block title %}Emergency announcements{% endblock %}
+{% block app_content %}
+<h1>Emergency announcements</h1>
+{% if form %}
+<form class="block form-narrow" method="post">
+  {% csrf_token %}
+  <p>All parent and guardian accounts can read this message. Leave out private student details.</p>
+  {% include "partials/_field.html" with field=form.message %}
+  <button class="btn btn-primary" type="submit">Publish announcement</button>
+</form>
+{% endif %}
+{% for notice in announcements %}
+<section class="block" id="news-{{ notice.pk }}"><strong>{{ notice.created_at }}</strong>{{ notice.message|linebreaks }}</section>
+{% empty %}<p>No announcements yet.</p>{% endfor %}
+{% endblock %}

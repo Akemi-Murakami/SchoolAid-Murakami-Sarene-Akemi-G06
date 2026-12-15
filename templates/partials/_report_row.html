@@ -1,0 +1,52 @@
+<article class="report-item{% if report.priority == 'sos' %} sos-item{% endif %}" data-report="{{ report.pk }}">
+  <div>
+    {% if report.priority == "sos" %}<span class="priority" data-priority="sos">SOS</span>{% endif %}
+    <strong>#{{ report.pk }} &middot;
+      {% if report.priority == "sos" and report.emergency_type == "other" %}
+        SOS Emergency
+      {% else %}
+        {{ report.get_emergency_type_display }}
+      {% endif %}
+    </strong>
+    {% if guardian %}
+      <small>Linked student:
+        {% if report.reporter.role.role_name == "Student" %}{{ report.reporter.full_name }}
+        {% elif report.affected_student %}{{ report.affected_student.full_name }}
+        {% else %}Your linked student{% endif %}
+      </small>
+      <small>
+        {% if report.status == "pending" %}Emergency alert submitted. Waiting for a responder.
+        {% elif report.status == "responding" %}School staff are responding; a responder has acknowledged this report.
+        {% else %}Emergency marked as resolved.{% endif %}
+      </small>
+    {% elif responder %}<small>Reported by {{ report.reporter.full_name }} &middot; {{ report.reporter.role.role_name }}</small>{% endif %}
+    <small>Submitted {% include "partials/_timestamp.html" with value=report.created_at only %}</small>
+    {% if report.status == "pending" %}
+      <small>Waiting for <time data-waiting-since="{{ report.created_at|date:'c' }}" datetime="{{ report.created_at|date:'c' }}">a responder</time></small>
+    {% endif %}
+  </div>
+  <div>
+    {% if guardian %}
+      {% if report.priority == "sos" and report.status != "resolved" and report.building_id %}Campus location: {{ report.building.name }}
+      {% else %}Location withheld for student privacy{% endif %}
+    {% else %}
+      {{ report.location_display }}
+    {% endif %}
+  </div>
+  <div class="report-flags">
+    <span class="safety-status" data-status="{{ report.status }}">{{ report.get_status_display }}</span>
+  </div>
+  <div class="report-buttons">
+    <a class="btn btn-quiet" aria-label="View details for report {{ report.pk }}" href="{% if responder %}{% url 'responder_detail' report.pk %}{% else %}{% url 'report_detail' report.pk %}{% endif %}">View Details</a>
+    {% if can_update %}
+      <form method="post" action="{% url 'responder_detail' report.pk %}">
+        {% csrf_token %}
+        {% if report.status == "pending" %}
+          <button class="btn btn-quiet" type="submit" name="status" value="responding">Respond</button>
+        {% elif report.status == "responding" %}
+          <button class="btn btn-quiet" type="submit" name="status" value="resolved">Resolve</button>
+        {% endif %}
+      </form>
+    {% endif %}
+  </div>
+</article>

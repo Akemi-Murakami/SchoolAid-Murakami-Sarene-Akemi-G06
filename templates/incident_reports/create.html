@@ -1,16 +1,50 @@
 {% extends "app_base.html" %}
-{% block title %}Report an emergency{% endblock %}
+{% block title %}{% if sos %}Urgent SOS{% else %}Report an emergency{% endif %}{% endblock %}
 {% block app_content %}
-<h1>Report an emergency</h1>
-<p class="lead">This form sends a report to SchoolAid responders. If you are in immediate danger, contact local emergency services when it is safe to do so.</p>
-<form class="block form-narrow" method="post">
+{% if sos %}
+<h1>SOS Emergency</h1>
+<p class="lead"><strong>In immediate danger?</strong> Contact local emergency services directly as soon as it is safe. Do not rely solely on SchoolAid. <a href="{% url 'contacts' %}">Emergency contacts</a></p>
+<section class="block sos-confirmation">
+  <h2>Send an urgent alert now</h2>
+  <p>This sends your name and the current time to approved school responders and verified linked guardians, when applicable. You do not need to fill in a report first.</p>
+  <p class="help">Your location is optional. You can add a campus location after the alert is sent. SchoolAid does not track your device or contact emergency services.</p>
+  <form method="post" id="report-submission" data-sos>
+    {% csrf_token %}
+    {{ form.submission_token }}
+    {% if form.submission_token.errors %}<p role="alert">This alert could not be sent. Reload the page and try again.</p>{% endif %}
+    <div class="actions">
+      <button class="btn sos-primary" type="submit">{% include "partials/_icon.html" with icon="report_create" %}Send SOS alert now</button>
+      <a class="btn btn-quiet" href="{% url 'dashboard' %}">Cancel</a>
+    </div>
+  </form>
+</section>
+<dialog class="confirm-dialog" id="sos-confirmation-dialog" aria-labelledby="sos-confirmation-title">
+  <h2 id="sos-confirmation-title">Send an urgent SOS?</h2>
+  <p>This will alert approved school responders now. You can add a location after it is sent.</p>
+  <div class="actions">
+    <button class="btn sos-primary" id="confirm-sos-send" type="button">Send SOS alert</button>
+    <button class="btn btn-quiet" id="cancel-sos-send" type="button">Cancel</button>
+  </div>
+</dialog>
+{% else %}
+<div class="hero"><h1>Report an emergency</h1><a class="btn sos-link" href="{% url 'sos_create' %}">SOS Emergency</a></div>
+<p class="lead"><strong>In immediate danger?</strong> Contact local emergency services directly as soon as it is safe. Do not rely solely on SchoolAid. <a href="{% url 'contacts' %}">Emergency contacts</a></p>
+<form class="block report-form" method="post" id="report-submission">
+  <p class="help"><span class="required">*</span> Required fields. Submission records your report but does not guarantee a response.</p>
   {% csrf_token %}
   {{ form.submission_token }}
   {% if form.submission_token.errors %}<p role="alert">This form could not be submitted. Reload the page and try again.</p>{% endif %}
   {{ form.non_field_errors }}
-  {% for field in form.visible_fields %}
-    {% include "partials/_field.html" with field=field %}
-  {% endfor %}
-  <button class="btn btn-primary" type="submit">Submit report</button>
+  {% include "partials/_field.html" with field=form.emergency_type %}
+  {% if form.affected_student %}{% include "partials/_field.html" with field=form.affected_student %}{% endif %}
+  {% include "incident_reports/_picker.html" %}
+  {% include "partials/_field.html" with field=form.location_details %}
+  {% include "partials/_field.html" with field=form.description %}
+  <p class="help">Both response teams see your location. Keep private information out of directions.</p>
+  <div class="actions">
+    <button class="btn btn-primary" type="submit">Submit emergency report</button>
+    <a class="btn btn-quiet" href="{% url 'dashboard' %}">Cancel</a>
+  </div>
 </form>
+{% endif %}
 {% endblock %}

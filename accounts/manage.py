@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+                     
 """Run the SchoolAid management script from its project root."""
 import runpy
 import sys

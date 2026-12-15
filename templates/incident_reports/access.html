@@ -1,0 +1,14 @@
+{% extends "app_base.html" %}
+{% block title %}Verification{% endblock %}
+{% block app_content %}
+<h1>Verification</h1>
+<section class="block">
+  <p>Verify each staff account before granting report access. Guardian relationships are reviewed separately against approved school records.</p>
+  <p>Teacher access is limited to selected accounts. Security staff need separate permission to change building safety.</p>
+  <ul class="access-list">
+  {% for account in accounts %}
+    <li><span>{{ account.role }}</span> <a href="{% url 'access_edit' account.pk %}">{{ account }}</a></li>
+  {% empty %}<li>No eligible accounts.</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

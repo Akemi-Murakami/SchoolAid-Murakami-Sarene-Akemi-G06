@@ -1,0 +1,28 @@
+{% extends "app_base.html" %}
+{% block title %}Emergency Contacts{% endblock %}
+{% block app_content %}
+<div class="hero">
+  <h1>Emergency Contacts</h1>
+  {% if manage %}<a class="btn btn-primary" href="{% url 'contact_add' %}">Add contact</a>{% endif %}
+</div>
+<p class="lead">Select a verified number to open your device's dialer.</p>
+<div class="directory">
+  {% for department, contacts in groups %}
+  <section class="block">
+    <h2>{{ department }}</h2>
+    {% for contact in contacts %}
+      <div class="record">
+        <div><strong>{{ contact.name }}</strong><small>{{ contact.availability }}</small></div>
+        <a class="btn btn-primary" href="tel:{{ contact.dial_number }}" aria-label="Call {{ contact.name }} at {{ contact.phone }}">Call {{ contact.phone }}</a>
+      </div>
+      {% if manage %}
+        <div class="row"><a href="{% url 'contact_edit' contact.pk %}">Edit</a>
+        <a href="{% url 'contact_delete' contact.pk %}">Delete</a></div>
+      {% endif %}
+    {% empty %}
+      <p class="empty">No verified contact is available for this department.</p>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}
