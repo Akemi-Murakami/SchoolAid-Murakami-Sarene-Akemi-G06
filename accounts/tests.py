@@ -71,11 +71,38 @@ class RegistrationTests(TestCase):
 
     def test_student_can_register(self):
         student_role = Role.objects.get(role_name=Role.STUDENT)
-        response = self.client.post(reverse("register"), self.data(role=student_role.pk))
+        response = self.client.post(reverse("register"), self.data(role=student_role.pk, student_id="s-001"))
         self.assertRedirects(response, reverse("login"))
         student = User.objects.get(email="ana@school.test")
         self.assertEqual(student.role.role_name, Role.STUDENT)
         self.assertTrue(student.check_password(PASSWORD))
+
+        self.assertEqual(student.student_id, "S-001")
+        self.client.force_login(student)
+        self.assertContains(self.client.get(reverse("profile")), "S-001")
+
+    def test_student_id_required_and_unique(self):
+        role = Role.objects.get(role_name=Role.STUDENT)
+        make_user("existing@school.test", Role.STUDENT, student_id="S-001")
+        for value in ("", "s-001", "account:1"):
+            response = self.client.post(reverse("register"), self.data(role=role.pk, student_id=value))
+            self.assertIn("student_id", response.context["form"].errors)
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_existing_student_id_assignment(self):
+        student = make_user("old@school.test", Role.STUDENT)
+        admin = make_user("admin@school.test", Role.ADMIN)
+        parent = make_user("parent@school.test", Role.PARENT)
+        url = reverse("relationship_management")
+        data = {"account": student.pk, "student_number": "ab-003"}
+        self.client.force_login(parent)
+        self.client.post(url, data)
+        student.refresh_from_db()
+        self.assertIsNone(student.student_id)
+        self.client.force_login(admin)
+        self.assertRedirects(self.client.post(url, data), url)
+        student.refresh_from_db()
+        self.assertEqual(student.student_id, "AB-003")
 
     def test_cannot_self_register_as_administrator(self):
         admin_role = Role.objects.get(role_name=Role.ADMIN)

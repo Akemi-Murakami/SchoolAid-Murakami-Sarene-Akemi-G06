@@ -39,6 +39,12 @@ class ProductionTests(SimpleTestCase):
         self.assertEqual(config["SESSION_COOKIE_AGE"], 1800)
         self.assertEqual(config["DATABASES"]["default"]["ENGINE"], "django.db.backends.postgresql")
 
+    def test_render_hostname_without_custom_domain(self):
+        host = "schoolaid-test.onrender.com"
+        config = self.settings(RENDER_EXTERNAL_HOSTNAME=host, DJANGO_ALLOWED_HOSTS="", CSRF_TRUSTED_ORIGINS="")
+        self.assertEqual(config["ALLOWED_HOSTS"], [host])
+        self.assertEqual(config["CSRF_TRUSTED_ORIGINS"], [f"https://{host}"])
+
     def test_unsafe_production_settings_fail_early(self):
         for name, value in (("DB_BACKEND", "sqlite"), ("DB_HOST", ""), ("DB_SSLMODE", "disable"),
                             ("DJANGO_SECRET_KEY", "short"), ("DJANGO_ALLOWED_HOSTS", "*"),

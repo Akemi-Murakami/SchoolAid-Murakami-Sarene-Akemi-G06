@@ -6,6 +6,9 @@
   {% if user.profile_photo %}<img class="profile-photo" src="{% url 'profile_photo' %}" alt="Your profile photo">{% else %}<span class="profile-photo placeholder">{{ user.full_name|slice:":1"|upper }}</span>{% endif %}
   <dl class="details">
     <dt>Full name</dt><dd>{{ user.full_name }}</dd>
+    {% if user.role.role_name == "Student" %}
+    <dt>Student ID</dt><dd>{{ user.student_id|default:"Awaiting school assignment" }}</dd>
+    {% endif %}
     <dt>Email</dt><dd>{{ user.email }}</dd>
     <dt>Contact number</dt><dd>{{ user.contact_number|default:"Not added yet" }}</dd>
     <dt>Role</dt><dd>{{ user.role.role_name }}</dd>

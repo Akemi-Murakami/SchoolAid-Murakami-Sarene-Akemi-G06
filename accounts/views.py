@@ -22,7 +22,7 @@ from incident_reports.services import RESPOND, prioritize_sos, responder_reports
 from .decorators import role_required
 from .forms import (
     GuardianLinkFlagForm, GuardianLinkRequestForm, GuardianLinkReviewForm,
-    LoginForm, ProfileForm, RegistrationForm,
+    LoginForm, ProfileForm, RegistrationForm, StudentIDForm,
 )
 from .models import GuardianLinkRequest, Role, User
 from .services import flag_guardian_link, review_guardian_link, submit_guardian_link
@@ -34,6 +34,10 @@ def _save_account_form(form, save):
         with transaction.atomic():
             save()
     except IntegrityError:
+        number = form.cleaned_data.get("student_id")
+        if number and User.objects.filter(student_id=number).exists():
+            form.add_error("student_id", "This Student ID is unavailable. Contact the school.")
+            return False
         if not User.objects.exclude(pk=form.instance.pk).filter(email=email).exists():
             raise
         form.add_error("email", "An account with this email already exists.")
@@ -273,6 +277,20 @@ def flag_guardian_relationship(request, pk):
 
 @role_required(Role.ADMIN)
 def relationship_management(request):
+    assignment = StudentIDForm(request.POST if request.method == "POST" else None)
+    unassigned = User.objects.filter(role__role_name=Role.STUDENT, student_id__isnull=True)
+    if request.method == "POST" and assignment.is_valid():
+        student = get_object_or_404(unassigned, pk=request.POST.get("account"))
+        number = assignment.cleaned_data["student_number"]
+        try:
+            with transaction.atomic():
+                assigned = unassigned.filter(pk=student.pk).update(student_id=number)
+        except IntegrityError:
+            assignment.add_error("student_number", "This Student ID is already assigned.")
+        else:
+            if assigned:
+                messages.success(request, "Student ID assigned.")
+            return redirect("relationship_management")
     links = GuardianLinkRequest.objects.select_related(
         "guardian", "student", "verified_by",
     ).prefetch_related("events__actor")
@@ -282,14 +300,14 @@ def relationship_management(request):
             Q(guardian__full_name__icontains=term) | Q(guardian__email__icontains=term)
             | Q(student_name__icontains=term) | Q(student__full_name__icontains=term)
         )
-        if term.isdecimal() and len(term) <= 10 and int(term) <= 2147483647:
-            query |= Q(student_number=int(term))
+        query |= Q(student_number__iexact=term) | Q(student__student_id__iexact=term)
         links = links.filter(query)
     status = request.GET.get("status", "")
     if status in GuardianLinkRequest.Status.values:
         links = links.filter(status=status)
     page = Paginator(links, 20).get_page(request.GET.get("page"))
     return render(request, "accounts/relationship_management.html", {
+        "assignment": assignment, "unassigned": unassigned.order_by("full_name"),
         "page": page, "search_term": term, "selected_status": status,
         "statuses": GuardianLinkRequest.Status.choices,
     })
@@ -304,6 +322,7 @@ def relationship_review(request, pk):
         try:
             review_guardian_link(
                 link.pk, request.user, form.cleaned_data["decision"], form.cleaned_data["notes"],
+                revision=form.cleaned_data["revision"],
             )
         except ValidationError as error:
             messages.error(request, error.message)

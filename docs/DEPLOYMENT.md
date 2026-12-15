@@ -31,8 +31,8 @@ GROUP BY emergency_type, status;
 | `DJANGO_ENV` | `production` |
 | `DJANGO_DEBUG` | `False`. Forced off in production |
 | `DJANGO_SECRET_KEY` | Generate a unique high-entropy value of at least 50 characters using the dashboard or a password manager |
-| `DJANGO_ALLOWED_HOSTS` | `<service>.onrender.com` without scheme or slash |
-| `CSRF_TRUSTED_ORIGINS` | `https://<service>.onrender.com` without trailing slash |
+| `DJANGO_ALLOWED_HOSTS` | Optional additional domains, e.g. `school.example` |
+| `CSRF_TRUSTED_ORIGINS` | Optional matching origins, e.g. `https://school.example` |
 | `DB_BACKEND` | `postgresql` |
 | `DB_NAME` | Database name from Connect, usually `postgres` |
 | `DB_HOST` | Session pooler hostname, without protocol |
@@ -43,6 +43,8 @@ GROUP BY emergency_type, status;
 | `PRIVATE_MEDIA_ROOT` | `/var/data/schoolaid` on the attached disk |
 
 Render supplies `PORT` and `RENDER`. Do not set `DJANGO_SETTINGS_MODULE` to test settings. Keep the service behind a trusted TLS proxy that sets and sanitizes `X-Forwarded-Proto`. Verify no direct client route can spoof the header. See [Django proxy settings](https://docs.djangoproject.com/en/6.0/ref/settings/#secure-proxy-ssl-header).
+
+SchoolAid adds the exact [Render hostname](https://render.com/docs/environment-variables) from `RENDER_EXTERNAL_HOSTNAME` and its HTTPS origin automatically. Set both domain variables explicitly if this value is unavailable. Render ignores the local .env file in this configuration.
 
 ## 3. Release with approval
 

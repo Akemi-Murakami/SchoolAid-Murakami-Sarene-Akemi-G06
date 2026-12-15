@@ -4,6 +4,19 @@
 <div class="hero">
   <div><h1>Student–Guardian Relationships</h1><p class="today">Verify submitted requests against approved school records. Every decision is recorded.</p></div>
 </div>
+<form class="block form-narrow" method="post">
+  {% csrf_token %}
+  <h2>Assign a Student ID</h2>
+  <label for="account">Student without an ID</label>
+  <select id="account" name="account" required>
+    <option value="">Select a student</option>
+    {% for student in unassigned %}
+      <option value="{{ student.pk }}">{{ student.full_name }} ({{ student.email }})</option>
+    {% endfor %}
+  </select>
+  {% include "partials/_field.html" with field=assignment.student_number %}
+  <button class="btn btn-primary" type="submit">Assign ID</button>
+</form>
 <form class="block relationship-search" method="get">
   <label for="relationship-search">Search by Student ID, student name, or guardian account</label>
   <div class="actions">
@@ -28,7 +41,7 @@
           <td>{{ link.guardian.full_name }}<small>{{ link.guardian.email }}</small></td>
           <td>
             Claimed ID {{ link.student_number }}<small>{{ link.student_name }}</small>
-            {% if link.student %}<small>Account: {{ link.student.full_name }} (#{{ link.student_id }})</small>
+            {% if link.student %}<small>Account: {{ link.student.full_name }} ({{ link.student.student_id|default:"No school ID" }})</small>
             {% else %}<small>No matching student account</small>{% endif %}
             <small>{{ link.relationship_label }}</small>
           </td>
@@ -39,9 +52,10 @@
             {% if link.verified_by %}<small>Decision by {{ link.verified_by.full_name }}</small>{% endif %}
           </td>
           <td>
-            {% if link.status != "verified" or link.flagged_at %}
+            {% if link.status == "pending" %}
             <form method="post" action="{% url 'relationship_review' link.pk %}" class="review-form">
               {% csrf_token %}
+              <input type="hidden" name="revision" value="{{ link.revision }}">
               <label class="check"><input type="checkbox" name="records_checked" value="on">I checked approved school records</label>
               <label for="notes-{{ link.pk }}">Review notes</label>
               <textarea id="notes-{{ link.pk }}" name="notes" rows="2" maxlength="500"></textarea>

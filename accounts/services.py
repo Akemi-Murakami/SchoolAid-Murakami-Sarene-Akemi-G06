@@ -1,5 +1,5 @@
 """Transactional operations for student-guardian relationship requests."""
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
@@ -18,12 +18,15 @@ def _notify_link_event(event, users):
 
 @transaction.atomic
 def submit_guardian_link(guardian, data):
+    if not guardian.is_active or guardian.role.role_name != Role.PARENT:
+        raise PermissionDenied
+    number = str(data["student_number"]).strip().upper()
     student = User.objects.filter(
-        pk=data["student_number"], role__role_name=Role.STUDENT,
+        student_id=number, role__role_name=Role.STUDENT, is_active=True,
     ).first()
     link, created = GuardianLinkRequest.objects.get_or_create(
         guardian=guardian,
-        student_number=data["student_number"],
+        student_number=number,
         defaults={
             "student": student,
             "student_name": data["student_name"].strip(),
@@ -35,7 +38,7 @@ def submit_guardian_link(guardian, data):
     if not created and link.status == GuardianLinkRequest.Status.VERIFIED:
         raise ValidationError("This relationship is already verified.")
     if not created and link.status == GuardianLinkRequest.Status.PENDING:
-        if (link.student_name.casefold() == data["student_name"].strip().casefold()
+        if (link.student == student and link.student_name.casefold() == data["student_name"].strip().casefold()
                 and link.relationship_type == data["relationship_type"]):
             return link, False
         link.student = student
@@ -55,8 +58,6 @@ def submit_guardian_link(guardian, data):
             "student", "student_name", "relationship_type", "status", "verified_at",
             "verified_by", "revision",
         ))
-    elif not created:
-        raise ValidationError("This relationship request could not be updated.")
     event = GuardianLinkEvent.objects.create(
         link=link, actor=guardian, action=GuardianLinkEvent.Action.REQUEST,
         relationship_type=link.relationship_type,
@@ -66,20 +67,27 @@ def submit_guardian_link(guardian, data):
 
 
 @transaction.atomic
-def review_guardian_link(link_id, administrator, decision, notes=""):
-    link = GuardianLinkRequest.objects.select_for_update().select_related(
-        "guardian__role", "student__role",
-    ).get(pk=link_id)
+def review_guardian_link(link_id, administrator, decision, notes="", revision=None):
+    if not administrator.is_active or administrator.role.role_name != Role.ADMIN:
+        raise PermissionDenied
+    link = GuardianLinkRequest.objects.select_for_update().get(pk=link_id)
+    if revision is not None and revision != link.revision:
+        raise ValidationError("The request changed. Review the latest details before deciding.")
     now = timezone.now()
     if decision == "approve":
         if link.guardian.role.role_name != Role.PARENT or not link.guardian.is_active:
             raise ValidationError("The guardian account is not eligible for verification.")
-        student = User.objects.filter(
-            pk=link.student_number, role__role_name=Role.STUDENT, is_active=True,
+        student = User.objects.select_for_update().filter(
+            pk=link.student_id, student_id=link.student_number,
+            role__role_name=Role.STUDENT, is_active=True,
         ).first()
-        if not student or not link.relationship_type:
+        if (link.status != GuardianLinkRequest.Status.PENDING or not student
+                or link.relationship_type not in GuardianLinkRequest.Relationship.values
+                or student.full_name.casefold().split() != link.student_name.casefold().split()):
             raise ValidationError("The submitted student account could not be verified.")
-        if link.status == GuardianLinkRequest.Status.VERIFIED:
+        if GuardianLinkRequest.objects.filter(
+            student=student, guardian=link.guardian, status=GuardianLinkRequest.Status.VERIFIED,
+        ).exists():
             raise ValidationError("This relationship is already verified.")
         link.student = student
         link.status = GuardianLinkRequest.Status.VERIFIED
@@ -129,7 +137,9 @@ def flag_guardian_link(link, student, reason):
     )
     administrators = User.objects.filter(role__role_name=Role.ADMIN, is_active=True)
     recipient_ids = set(administrators.values_list("pk", flat=True))
-    recipient_ids.update((student.pk, link.guardian_id))
+    recipient_ids.add(student.pk)
+    if link.status == GuardianLinkRequest.Status.REVOKED:
+        recipient_ids.add(link.guardian_id)
     Notification.objects.bulk_create([
         Notification(recipient_id=pk, kind=Notification.Kind.LINK, link_event=event)
         for pk in recipient_ids

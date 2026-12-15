@@ -1,6 +1,13 @@
 .env
 .env.*
 !.env.example
+*.env
+*.pem
+*.key
+.pgpass
+pgpass.conf
+secrets.json
+secrets.py
 venv/
 .venv/
 __pycache__/

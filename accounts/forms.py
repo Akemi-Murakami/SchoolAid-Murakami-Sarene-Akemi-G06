@@ -37,7 +37,20 @@ class LoginForm(AuthenticationForm):
         return normalize_email(self.cleaned_data["username"])
 
 
-class RegistrationForm(forms.ModelForm):
+class StudentIDMixin:
+    def clean_student_id(self):
+        value = self.cleaned_data.get("student_id")
+        role = self.cleaned_data.get("role")
+        if not role or role.role_name != Role.STUDENT:
+            return None
+        if not value and self.instance._state.adding:
+            raise ValidationError("Student ID is required for student registration.")
+        if self.instance.student_id and value != self.instance.student_id:
+            raise ValidationError("An assigned Student ID cannot be changed here.")
+        return value.upper() if value else None
+
+
+class RegistrationForm(StudentIDMixin, forms.ModelForm):
     password1 = forms.CharField(
         label="Password",
         strip=False,
@@ -52,7 +65,7 @@ class RegistrationForm(forms.ModelForm):
 
     class Meta:
         model = User
-        fields = ("full_name", "email", "contact_number", "role")
+        fields = ("full_name", "email", "contact_number", "role", "student_id")
         labels = {"role": "I am registering as", "contact_number": "Contact number (optional)"}
         widgets = {
             "full_name": forms.TextInput(attrs={"autocomplete": "name"}),
@@ -66,6 +79,8 @@ class RegistrationForm(forms.ModelForm):
         self.fields["role"].queryset = Role.objects.exclude(role_name=Role.ADMIN).order_by("role_id")
         self.fields["role"].empty_label = "Select your role"
         self.fields["role"].help_text = "Administrator accounts are created by the school."
+
+        self.fields["student_id"].help_text = "Required for students only. Enter your school-issued ID."
 
     def clean_email(self):
         return normalize_email(self.cleaned_data["email"])
@@ -134,11 +149,16 @@ class ProfileForm(forms.ModelForm):
         return normalize_email(self.cleaned_data["email"])
 
 
-class GuardianLinkRequestForm(forms.Form):
-    student_number = forms.IntegerField(
-        label="Student ID", min_value=1, max_value=2147483647,
-        widget=forms.NumberInput(attrs={"inputmode": "numeric"}),
+class StudentIDForm(forms.Form):
+    student_number = forms.CharField(
+        label="Student ID", max_length=32, validators=User._meta.get_field("student_id").validators,
     )
+
+    def clean_student_number(self):
+        return self.cleaned_data["student_number"].upper()
+
+
+class GuardianLinkRequestForm(StudentIDForm):
     student_name = forms.CharField(label="Student full name", max_length=150)
     relationship_type = forms.ChoiceField(
         label="Relationship", choices=GuardianLinkRequest.Relationship.choices,
@@ -146,6 +166,7 @@ class GuardianLinkRequestForm(forms.Form):
 
 
 class GuardianLinkReviewForm(forms.Form):
+    revision = forms.IntegerField(min_value=1, required=False, widget=forms.HiddenInput)
     decision = forms.ChoiceField(choices=(
         ("approve", "Approve and verify"),
         ("reject", "Reject request"),

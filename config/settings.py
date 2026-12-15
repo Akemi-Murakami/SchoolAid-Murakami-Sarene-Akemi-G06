@@ -6,7 +6,8 @@ from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
+if not os.getenv("RENDER") and os.getenv("DJANGO_ENV") != "production":
+    load_dotenv(BASE_DIR / ".env")
 
 
 def env(name, default=None):
@@ -26,8 +27,14 @@ if ENVIRONMENT not in {"development", "production"}:
 PRODUCTION = ENVIRONMENT == "production" or bool(os.getenv("RENDER"))
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = not PRODUCTION and env("DJANGO_DEBUG", "False").lower() == "true"
-ALLOWED_HOSTS = csv_env("DJANGO_ALLOWED_HOSTS", None if PRODUCTION else "localhost,127.0.0.1")
-CSRF_TRUSTED_ORIGINS = csv_env("CSRF_TRUSTED_ORIGINS", None if PRODUCTION else "")
+ALLOWED_HOSTS = csv_env("DJANGO_ALLOWED_HOSTS", "" if PRODUCTION else "localhost,127.0.0.1")
+CSRF_TRUSTED_ORIGINS = csv_env("CSRF_TRUSTED_ORIGINS", "")
+render_host = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip() if os.getenv("RENDER") else ""
+if render_host:
+    if render_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(render_host)
+    if f"https://{render_host}" not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(f"https://{render_host}")
 CSRF_FAILURE_VIEW = "accounts.security.csrf_failure"
 SESSION_COOKIE_AGE = 1800
 SESSION_SAVE_EVERY_REQUEST = False                                                             

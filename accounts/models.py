@@ -77,6 +77,11 @@ class User(AbstractBaseUser, PermissionsMixin):
         unique=True,
         error_messages={"unique": "An account with this email already exists."},
     )
+    student_id = models.CharField(
+        "Student ID", max_length=32, unique=True, null=True, blank=True,
+        validators=[RegexValidator(r"^[A-Za-z0-9][A-Za-z0-9-]*\Z", "Use letters, digits and hyphens.")],
+        error_messages={"unique": "This Student ID is unavailable. Contact the school."},
+    )
     contact_number = models.CharField(max_length=20, blank=True, validators=[phone_validator])
     profile_photo = models.ImageField(upload_to="profile_photos/", blank=True, null=True)
     is_active = models.BooleanField(default=True)  
@@ -95,6 +100,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         return f"{self.full_name} ({self.email})"
 
     def save(self, *args, **kwargs):
+        self.student_id = (self.student_id or "").strip().upper() or None
         self.email = self.email.lower()
         super().save(*args, **kwargs)
 
@@ -133,7 +139,7 @@ class GuardianLinkRequest(models.Model):
 
     guardian = models.ForeignKey(User, on_delete=models.PROTECT, related_name="student_requests")
                                                                                            
-    student_number = models.PositiveIntegerField()
+    student_number = models.CharField(max_length=32)
     student_name = models.CharField(max_length=150)
     student = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="guardian_requests")
     relationship_type = models.CharField(max_length=10, choices=Relationship.choices, blank=True)
@@ -148,10 +154,6 @@ class GuardianLinkRequest(models.Model):
         ordering = ("-created_at", "-pk")
         constraints = [
             models.UniqueConstraint(fields=["guardian", "student_number"], name="unique_guardian_student_claim"),
-            models.CheckConstraint(
-                condition=models.Q(student__isnull=True) | models.Q(student=models.F("student_number")),
-                name="guardian_claim_matches_student",
-            ),
             models.CheckConstraint(
                 condition=(models.Q(status__in=["pending", "rejected"])
                            | models.Q(status__in=["verified", "revoked"], student__isnull=False)),

@@ -17,8 +17,8 @@ class GuardianLinkTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.admin = make_user("admin@school.test", Role.ADMIN)
-        cls.student = make_user("student@school.test", Role.STUDENT, full_name="Jordan Student")
-        cls.other_student = make_user("other-student@school.test", Role.STUDENT, full_name="Casey Student")
+        cls.student = make_user("student@school.test", Role.STUDENT, student_id="S-001", full_name="Jordan Student")
+        cls.other_student = make_user("other-student@school.test", Role.STUDENT, student_id="S-002", full_name="Casey Student")
         cls.guardian = make_user("guardian@school.test", Role.PARENT, full_name="Alex Guardian")
         cls.second_guardian = make_user("second-guardian@school.test", Role.PARENT)
         cls.unrelated = make_user("unrelated@school.test", Role.PARENT)
@@ -32,8 +32,9 @@ class GuardianLinkTests(TestCase):
     def request_link(self, guardian=None, student=None, **overrides):
         guardian = guardian or self.guardian
         student = student or self.student
+        number = student.student_id or str(student.pk)
         data = {
-            "student_number": student.pk,
+            "student_number": number,
             "student_name": student.full_name,
             "relationship_type": GuardianLinkRequest.Relationship.GUARDIAN,
         }
@@ -41,7 +42,7 @@ class GuardianLinkTests(TestCase):
         self.client.force_login(guardian)
         response = self.client.post(reverse("link_student"), data)
         self.assertRedirects(response, reverse("parent_dashboard"))
-        return GuardianLinkRequest.objects.get(guardian=guardian, student_number=student.pk)
+        return GuardianLinkRequest.objects.get(guardian=guardian, student_number=number)
 
     def approve(self, link):
         self.client.force_login(self.admin)
@@ -87,7 +88,7 @@ class GuardianLinkTests(TestCase):
         self.assertContains(self.client.get(reverse("parent_dashboard")), "Link Student")
         link = self.request_link(student_name="Unverified Name")
         duplicate, created = submit_guardian_link(self.guardian, {
-            "student_number": self.student.pk, "student_name": "Unverified Name",
+            "student_number": self.student.student_id, "student_name": "Unverified Name",
             "relationship_type": GuardianLinkRequest.Relationship.GUARDIAN,
         })
         self.assertFalse(created)
@@ -109,8 +110,12 @@ class GuardianLinkTests(TestCase):
         self.client.force_login(self.admin)
         self.assertContains(
             self.client.get(reverse("relationship_management")),
-            f"Claimed ID {self.student.pk}",
+            f"Claimed ID {self.student.student_id}",
         )
+        self.approve(link)
+        link.refresh_from_db()
+        self.assertEqual(link.status, GuardianLinkRequest.Status.PENDING)
+        link = self.request_link()
         self.assertRedirects(self.approve(link), reverse("relationship_management"))
         link.refresh_from_db()
         self.assertEqual(link.status, GuardianLinkRequest.Status.VERIFIED)
@@ -215,7 +220,7 @@ class GuardianLinkTests(TestCase):
             GuardianLinkRequest.objects.create(
                 guardian=self.guardian,
                 student=self.student,
-                student_number=self.student.pk,
+                student_number=self.student.student_id,
                 student_name=self.student.full_name,
                 relationship_type=GuardianLinkRequest.Relationship.GUARDIAN,
                 status=GuardianLinkRequest.Status.PENDING,
@@ -256,7 +261,7 @@ class GuardianLinkTests(TestCase):
         link.refresh_from_db()
         flagged_at = link.flagged_at
         submit_guardian_link(self.guardian, {
-            "student_number": self.student.pk,
+            "student_number": self.student.student_id,
             "student_name": "A changed claim",
             "relationship_type": GuardianLinkRequest.Relationship.MOTHER,
         })
@@ -296,6 +301,18 @@ class GuardianLinkTests(TestCase):
             )
         unresolved.refresh_from_db()
         self.assertEqual(unresolved.status, GuardianLinkRequest.Status.PENDING)
+
+    def test_internal_key_cannot_authorize_link(self):
+        self.client.force_login(self.guardian)
+        self.client.post(reverse("link_student"), {
+            "student_number": self.student.pk, "student_name": self.student.full_name,
+            "relationship_type": "mother",
+        })
+        link = GuardianLinkRequest.objects.get(guardian=self.guardian)
+        self.assertIsNone(link.student)
+        self.approve(link)
+        link.refresh_from_db()
+        self.assertEqual(link.status, GuardianLinkRequest.Status.PENDING)
 
     def test_linking_views_enforce_role_and_csrf(self):
         strict = Client(enforce_csrf_checks=True)

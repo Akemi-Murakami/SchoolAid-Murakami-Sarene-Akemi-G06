@@ -34,7 +34,7 @@
     {% for relationship in relationships %}
       <p class="record">
         <span><strong>{{ relationship.student.full_name }}</strong>
-          <small>Student #{{ relationship.student_id }} &middot; {{ relationship.get_relationship_type_display }}</small>
+          <small>{% if relationship.student.student_id %}Student ID {{ relationship.student.student_id }} &middot; {% endif %} {{ relationship.get_relationship_type_display }}</small>
         </span>
         <span class="verified-indicator">Verified</span>
       </p>
